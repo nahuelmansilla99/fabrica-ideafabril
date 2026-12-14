@@ -1,0 +1,74 @@
+<header class="bg-marca-primario text-white shadow-sm">
+  <div class="max-w-[1600px] mx-auto px-6 py-4 flex items-center justify-between gap-6">
+    <div class="flex items-center gap-8">
+      <a routerLink="/" class="flex flex-col leading-tight">
+        <span class="font-extrabold tracking-[0.14em] text-lg">IDEA FABRIL</span>
+        <span class="text-xs text-white/80">Sistema Interno · Producción y Entregas</span>
+      </a>
+
+      <nav class="flex items-center gap-1" aria-label="Navegación principal">
+        <a
+          routerLink="/"
+          routerLinkActive="bg-white/20 text-white"
+          [routerLinkActiveOptions]="{ exact: true }"
+          class="px-3.5 py-2 rounded-control text-sm font-semibold text-white/90 hover:bg-white/15 transition"
+        >
+          Tablero
+        </a>
+        <a
+          routerLink="/reportes"
+          routerLinkActive="bg-white/20 text-white"
+          class="px-3.5 py-2 rounded-control text-sm font-semibold text-white/90 hover:bg-white/15 transition"
+        >
+          Reportes
+        </a>
+        <a
+          routerLink="/catalogos"
+          routerLinkActive="bg-white/20 text-white"
+          class="px-3.5 py-2 rounded-control text-sm font-semibold text-white/90 hover:bg-white/15 transition"
+        >
+          Clientes y Productos
+        </a>
+        <a
+          routerLink="/planta"
+          routerLinkActive="bg-white/20 text-white"
+          class="px-3.5 py-2 rounded-control text-sm font-semibold text-white/90 hover:bg-white/15 transition"
+        >
+          Modo Planta
+        </a>
+        @if (auth.esSysadmin()) {
+          <a
+            routerLink="/sysadmin"
+            routerLinkActive="bg-white/20 text-white"
+            class="px-3.5 py-2 rounded-control text-sm font-semibold text-white/90 hover:bg-white/15 transition"
+          >
+            Sysadmin
+          </a>
+        }
+      </nav>
+    </div>
+
+    <div class="flex items-center gap-6">
+      <div class="text-right leading-tight">
+        <div class="text-2xl font-bold tabular-nums tracking-tight">{{ reloj.horaCorta() }}</div>
+        <div class="text-xs text-white/85 capitalize">{{ reloj.fecha() }}</div>
+      </div>
+
+      @if (auth.usuario(); as u) {
+        <div class="flex items-center gap-3 pl-5 border-l border-white/25">
+          <div class="text-right leading-tight">
+            <div class="text-sm font-semibold">{{ u.nombre }}</div>
+            <div class="text-[11px] uppercase tracking-wider text-white/80">{{ u.rolNombre }}</div>
+          </div>
+          <button
+            type="button"
+            (click)="salir()"
+            class="px-3 py-1.5 rounded-control bg-white/15 hover:bg-white/25 text-xs font-semibold transition"
+          >
+            Salir
+          </button>
+        </div>
+      }
+    </div>
+  </div>
+</header>

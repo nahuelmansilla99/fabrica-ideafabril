@@ -1,0 +1,77 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import { ROLES_BASE } from '../../common/constants/dominio.constants';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { UsuarioActual } from '../../common/decorators/usuario-actual.decorator';
+import { EstacionPlantaGuard } from '../../common/guards/estacion-planta.guard';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import type { UsuarioSesion } from '../../common/interfaces/usuario-sesion.interface';
+import { ActualizarPedidoDto, CrearPedidoDto } from './dto/pedido.dto';
+import { PedidosService } from './pedidos.service';
+
+@Controller('pedidos')
+export class PedidosController {
+  constructor(private readonly pedidosService: PedidosService) {}
+
+  @Get('planta')
+  @UseGuards(EstacionPlantaGuard)
+  listarParaPlanta() {
+    return this.pedidosService.listar({ soloActivosOperativos: true });
+  }
+
+  @Get()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(ROLES_BASE.SYSADMIN, ROLES_BASE.ADMIN)
+  listar(
+    @Query('clienteId') clienteId?: string,
+    @Query('productoId') productoId?: string,
+    @Query('estadoId') estadoId?: string,
+    @Query('incluirInactivos') incluirInactivos?: string,
+  ) {
+    return this.pedidosService.listar({
+      clienteId: clienteId || undefined,
+      productoId: productoId || undefined,
+      estadoId: estadoId || undefined,
+      incluirInactivos: incluirInactivos === 'true',
+    });
+  }
+
+  @Get(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(ROLES_BASE.SYSADMIN, ROLES_BASE.ADMIN)
+  obtenerDetalle(@Param('id', ParseUUIDPipe) id: string) {
+    return this.pedidosService.obtenerDetalle(id);
+  }
+
+  @Post()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(ROLES_BASE.SYSADMIN, ROLES_BASE.ADMIN)
+  crear(@Body() dto: CrearPedidoDto, @UsuarioActual() usuario: UsuarioSesion) {
+    return this.pedidosService.crear(dto, usuario.id);
+  }
+
+  @Patch(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(ROLES_BASE.SYSADMIN, ROLES_BASE.ADMIN)
+  actualizar(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ActualizarPedidoDto) {
+    return this.pedidosService.actualizar(id, dto);
+  }
+
+  @Delete(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(ROLES_BASE.SYSADMIN, ROLES_BASE.ADMIN)
+  desactivar(@Param('id', ParseUUIDPipe) id: string) {
+    return this.pedidosService.desactivar(id);
+  }
+}

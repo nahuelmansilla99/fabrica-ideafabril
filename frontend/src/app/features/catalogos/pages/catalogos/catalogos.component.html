@@ -1,0 +1,224 @@
+<div class="min-h-screen bg-ui-fondo flex flex-col">
+  <app-navbar />
+
+  <main class="max-w-[1400px] w-full mx-auto px-6 py-7 flex-1 space-y-6">
+    <div class="flex items-end justify-between">
+      <div>
+        <h1 class="text-4xl font-extrabold text-marca-acento tracking-tight">Clientes y Productos</h1>
+        <p class="text-sm text-ui-textoSuave mt-1">
+          Administrá empresas clientes y los tipos de tapas con sus unidades por bulto editables.
+        </p>
+      </div>
+      <label class="inline-flex items-center gap-2 text-sm font-semibold text-marca-acento cursor-pointer">
+        <input
+          type="checkbox"
+          [checked]="verInactivos()"
+          (change)="alCambiarInactivos($event)"
+          class="w-4 h-4 rounded"
+        />
+        Mostrar inactivos (borrado lógico)
+      </label>
+    </div>
+
+    <app-alerta-banner tipo="error" [mensaje]="error()" [cerrable]="true" (cerrar)="error.set(null)" />
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <section class="bg-ui-tarjeta border border-ui-borde rounded-tarjeta p-6 shadow-sm space-y-5">
+        <h2 class="text-xl font-bold text-marca-acento">Productos (Tapas de luz)</h2>
+
+        <form
+          [formGroup]="formProducto"
+          (ngSubmit)="guardarProducto()"
+          class="p-4 rounded-control bg-ui-sutil border border-ui-borde space-y-3"
+        >
+          <div class="text-xs font-bold uppercase text-ui-textoSuave">
+            {{ productoEditId() ? 'Editar producto' : 'Nuevo producto' }}
+          </div>
+          <div class="grid grid-cols-12 gap-3">
+            <div class="col-span-7">
+              <input
+                type="text"
+                formControlName="nombre"
+                placeholder="Nombre del producto"
+                class="w-full px-3 py-2 rounded-control border border-ui-bordeFuerte text-sm"
+              />
+            </div>
+            <div class="col-span-5">
+              <input
+                type="number"
+                min="1"
+                formControlName="unidadesPorBulto"
+                placeholder="Unid./bulto (opc.)"
+                class="w-full px-3 py-2 rounded-control border border-ui-bordeFuerte text-sm"
+              />
+            </div>
+          </div>
+          <div class="flex justify-end gap-2">
+            @if (productoEditId()) {
+              <button
+                type="button"
+                (click)="cancelarEdicionProducto()"
+                class="px-3 py-1.5 rounded-control border border-ui-bordeFuerte text-xs font-semibold"
+              >
+                Cancelar
+              </button>
+            }
+            <button
+              type="submit"
+              [disabled]="formProducto.invalid"
+              class="px-4 py-1.5 rounded-control bg-marca-acento text-white text-xs font-bold hover:bg-marca-acentoHover disabled:opacity-50"
+            >
+              {{ productoEditId() ? 'Guardar cambios' : 'Agregar producto' }}
+            </button>
+          </div>
+        </form>
+
+        <table class="w-full text-sm">
+          <thead class="text-left text-xs uppercase text-ui-textoSuave border-b border-ui-borde">
+            <tr>
+              <th class="py-2">Nombre</th>
+              <th class="py-2 text-right">Unid. / bulto</th>
+              <th class="py-2 text-right">Acciones</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-ui-borde/60">
+            @for (p of productos(); track p.id) {
+              <tr [class]="p.activo ? '' : 'opacity-50 bg-ui-sutil'">
+                <td class="py-2.5 font-semibold text-marca-acento">
+                  {{ p.nombre }}
+                  @if (!p.activo) {
+                    <span class="ml-1.5 text-[11px] px-1.5 py-0.5 rounded bg-ui-borde text-ui-textoSuave">Inactivo</span>
+                  }
+                </td>
+                <td class="py-2.5 text-right tabular-nums text-ui-textoSuave">
+                  {{ p.unidadesPorBulto ?? 'Sin definir' }}
+                </td>
+                <td class="py-2.5 text-right space-x-2">
+                  <button
+                    type="button"
+                    (click)="editarProducto(p)"
+                    class="text-xs font-semibold text-marca-acento hover:underline"
+                  >
+                    Editar
+                  </button>
+                  @if (p.activo) {
+                    <button
+                      type="button"
+                      (click)="toggleProducto(p, false)"
+                      class="text-xs font-semibold text-estado-peligro hover:underline"
+                    >
+                      Desactivar
+                    </button>
+                  } @else {
+                    <button
+                      type="button"
+                      (click)="toggleProducto(p, true)"
+                      class="text-xs font-semibold text-estado-exito hover:underline"
+                    >
+                      Reactivar
+                    </button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+
+      <section class="bg-ui-tarjeta border border-ui-borde rounded-tarjeta p-6 shadow-sm space-y-5">
+        <h2 class="text-xl font-bold text-marca-acento">Empresas clientes</h2>
+
+        <form
+          [formGroup]="formCliente"
+          (ngSubmit)="guardarCliente()"
+          class="p-4 rounded-control bg-ui-sutil border border-ui-borde space-y-3"
+        >
+          <div class="text-xs font-bold uppercase text-ui-textoSuave">
+            {{ clienteEditId() ? 'Editar cliente' : 'Nuevo cliente' }}
+          </div>
+          <div class="space-y-2.5">
+            <input
+              type="text"
+              formControlName="nombre"
+              placeholder="Nombre de la empresa (ej. EDEMSA)"
+              class="w-full px-3 py-2 rounded-control border border-ui-bordeFuerte text-sm"
+            />
+            <input
+              type="text"
+              formControlName="observaciones"
+              placeholder="Observaciones / contacto (opcional)"
+              class="w-full px-3 py-2 rounded-control border border-ui-bordeFuerte text-sm"
+            />
+          </div>
+          <div class="flex justify-end gap-2">
+            @if (clienteEditId()) {
+              <button
+                type="button"
+                (click)="cancelarEdicionCliente()"
+                class="px-3 py-1.5 rounded-control border border-ui-bordeFuerte text-xs font-semibold"
+              >
+                Cancelar
+              </button>
+            }
+            <button
+              type="submit"
+              [disabled]="formCliente.invalid"
+              class="px-4 py-1.5 rounded-control bg-marca-acento text-white text-xs font-bold hover:bg-marca-acentoHover disabled:opacity-50"
+            >
+              {{ clienteEditId() ? 'Guardar cambios' : 'Agregar cliente' }}
+            </button>
+          </div>
+        </form>
+
+        <table class="w-full text-sm">
+          <thead class="text-left text-xs uppercase text-ui-textoSuave border-b border-ui-borde">
+            <tr>
+              <th class="py-2">Empresa</th>
+              <th class="py-2">Observaciones</th>
+              <th class="py-2 text-right">Acciones</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-ui-borde/60">
+            @for (c of clientes(); track c.id) {
+              <tr [class]="c.activo ? '' : 'opacity-50 bg-ui-sutil'">
+                <td class="py-2.5 font-semibold text-marca-acento">
+                  {{ c.nombre }}
+                  @if (!c.activo) {
+                    <span class="ml-1.5 text-[11px] px-1.5 py-0.5 rounded bg-ui-borde text-ui-textoSuave">Inactivo</span>
+                  }
+                </td>
+                <td class="py-2.5 text-xs text-ui-textoSuave">{{ c.observaciones || '—' }}</td>
+                <td class="py-2.5 text-right space-x-2">
+                  <button
+                    type="button"
+                    (click)="editarCliente(c)"
+                    class="text-xs font-semibold text-marca-acento hover:underline"
+                  >
+                    Editar
+                  </button>
+                  @if (c.activo) {
+                    <button
+                      type="button"
+                      (click)="toggleCliente(c, false)"
+                      class="text-xs font-semibold text-estado-peligro hover:underline"
+                    >
+                      Desactivar
+                    </button>
+                  } @else {
+                    <button
+                      type="button"
+                      (click)="toggleCliente(c, true)"
+                      class="text-xs font-semibold text-estado-exito hover:underline"
+                    >
+                      Reactivar
+                    </button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    </div>
+  </main>
+</div>

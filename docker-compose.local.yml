@@ -1,0 +1,23 @@
+services:
+  db:
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-ideafabril_local_pass}
+    ports:
+      - "5432:5432"
+
+  backend:
+    environment:
+      DB_PASSWORD: ${DB_PASSWORD:-ideafabril_local_pass}
+      DB_AUTO_MIGRATE: "true"
+      DB_AUTO_SEED: "true"
+      COOKIE_SECURE: "false"
+      JWT_SECRET: ${JWT_SECRET:-local_dev_jwt_secret_no_usar_en_produccion_ideafabril_2026}
+      TV_TOKEN: ${TV_TOKEN:-tv-demo-ideafabril-2026}
+      CORS_ORIGIN: http://localhost:8080
+      SEED_SYSADMIN_PASSWORD: ${SEED_SYSADMIN_PASSWORD:-IdeaFabril2026!}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-AdminFabril2026!}
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+
+  frontend:
+    ports:
+      - "8080:80"

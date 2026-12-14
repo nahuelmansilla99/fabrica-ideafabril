@@ -1,0 +1,18 @@
+@if (mensaje()) {
+  <div
+    class="px-4 py-3 rounded-control border text-sm font-medium flex items-center justify-between gap-4"
+    [class]="clases()"
+    role="alert"
+  >
+    <span>{{ mensaje() }}</span>
+    @if (cerrable()) {
+      <button
+        type="button"
+        (click)="cerrar.emit()"
+        class="text-xs font-bold opacity-75 hover:opacity-100 transition"
+      >
+        Cerrar
+      </button>
+    }
+  </div>
+}

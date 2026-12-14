@@ -1,0 +1,16 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: ideafabril_interno
+      POSTGRES_USER: ideafabril
+      POSTGRES_PASSWORD: ideafabril_dev_password
+      TZ: America/Argentina/Buenos_Aires
+    volumes:
+      - ideafabril_dev_pgdata:/var/lib/postgresql/data
+
+volumes:
+  ideafabril_dev_pgdata:

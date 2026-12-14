@@ -1,0 +1,75 @@
+<div class="min-h-screen bg-ui-fondo flex flex-col">
+  <header class="bg-marca-primario text-white px-8 py-5 flex items-center justify-between">
+    <div>
+      <div class="font-extrabold tracking-[0.14em] text-xl">IDEA FABRIL</div>
+      <div class="text-xs text-white/80">Sistema Interno · Uso exclusivo de fábrica</div>
+    </div>
+    <div class="text-right">
+      <div class="text-2xl font-bold tabular-nums">{{ reloj.horaCorta() }}</div>
+      <div class="text-xs text-white/85 capitalize">{{ reloj.fecha() }}</div>
+    </div>
+  </header>
+
+  <main class="flex-1 flex items-center justify-center p-8">
+    <div class="w-full max-w-md bg-ui-tarjeta border border-ui-borde rounded-tarjeta shadow-sm p-8 space-y-5">
+      <div>
+        <h1 class="text-2xl font-bold text-marca-acento mb-1">Iniciar sesión</h1>
+        <p class="text-sm text-ui-textoSuave">
+          Acceso para Dirección (<code class="font-semibold">ADMIN</code>), Sistemas (<code class="font-semibold">SYSADMIN</code>) o terminal de planta (<code class="font-semibold">ESTACION_PLANTA</code>).
+        </p>
+      </div>
+
+      <app-alerta-banner tipo="aviso" [mensaje]="avisoPlanta()" />
+      <app-alerta-banner tipo="error" [mensaje]="error()" />
+
+      <form [formGroup]="form" (ngSubmit)="enviar()" class="space-y-4">
+        <div>
+          <label for="login-usuario" class="block text-sm font-semibold text-marca-acento mb-1.5">
+            Usuario
+          </label>
+          <input
+            id="login-usuario"
+            type="text"
+            formControlName="usuario"
+            autocomplete="username"
+            class="w-full px-3.5 py-2.5 rounded-control border border-ui-bordeFuerte focus:outline-none focus:ring-2 focus:ring-marca-acento"
+            placeholder="Ej. sysadmin o admin"
+          />
+        </div>
+
+        <div>
+          <label for="login-password" class="block text-sm font-semibold text-marca-acento mb-1.5">
+            Contraseña
+          </label>
+          <input
+            id="login-password"
+            type="password"
+            formControlName="password"
+            autocomplete="current-password"
+            class="w-full px-3.5 py-2.5 rounded-control border border-ui-bordeFuerte focus:outline-none focus:ring-2 focus:ring-marca-acento"
+            placeholder="••••••••"
+          />
+        </div>
+
+        <button
+          type="submit"
+          [disabled]="cargando() || form.invalid"
+          class="w-full py-2.5 px-4 rounded-control bg-marca-acento hover:bg-marca-acentoHover text-white font-semibold transition disabled:opacity-50"
+        >
+          {{ cargando() ? 'Ingresando...' : 'Ingresar al tablero' }}
+        </button>
+      </form>
+
+      @if (auth.estacionAutorizada()) {
+        <div class="pt-5 border-t border-ui-borde text-center">
+          <a
+            routerLink="/planta"
+            class="inline-flex items-center justify-center w-full py-2.5 px-4 rounded-control border border-marca-acento text-marca-acento font-semibold hover:bg-marca-acentoSuave transition"
+          >
+            Abrir Modo Planta (PC de producción)
+          </a>
+        </div>
+      }
+    </div>
+  </main>
+</div>

@@ -1,0 +1,236 @@
+<div class="min-h-screen bg-ui-fondo flex flex-col">
+  <app-navbar />
+
+  <main class="max-w-[1600px] w-full mx-auto px-6 py-7 flex-1 space-y-6">
+    <div class="flex items-end justify-between gap-4 flex-wrap">
+      <div>
+        <h1 class="text-4xl font-extrabold text-marca-acento tracking-tight">Reportes y Productividad</h1>
+        <p class="text-sm text-ui-textoSuave mt-1">
+          Días más productivos, actividad por empleado de planta y cumplimiento de entregas.
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          (click)="aplicarRango(7)"
+          class="px-3.5 py-2 rounded-control border border-ui-borde bg-ui-tarjeta text-xs font-semibold hover:bg-ui-sutil"
+        >
+          Últimos 7 días
+        </button>
+        <button
+          type="button"
+          (click)="aplicarRango(30)"
+          class="px-3.5 py-2 rounded-control border border-ui-borde bg-ui-tarjeta text-xs font-semibold hover:bg-ui-sutil"
+        >
+          Últimos 30 días
+        </button>
+        <button
+          type="button"
+          (click)="aplicarMesActual()"
+          class="px-3.5 py-2 rounded-control border border-ui-borde bg-ui-tarjeta text-xs font-semibold hover:bg-ui-sutil"
+        >
+          Mes actual
+        </button>
+      </div>
+    </div>
+
+    <form
+      [formGroup]="filtrosForm"
+      class="bg-ui-tarjeta border border-ui-borde rounded-control p-4 flex items-end gap-4 flex-wrap"
+    >
+      <div>
+        <label for="rep-desde" class="block text-xs font-semibold text-ui-textoSuave mb-1">Desde</label>
+        <input
+          id="rep-desde"
+          type="date"
+          formControlName="desde"
+          class="px-3 py-2 rounded-control border border-ui-bordeFuerte text-sm"
+        />
+      </div>
+      <div>
+        <label for="rep-hasta" class="block text-xs font-semibold text-ui-textoSuave mb-1">Hasta</label>
+        <input
+          id="rep-hasta"
+          type="date"
+          formControlName="hasta"
+          class="px-3 py-2 rounded-control border border-ui-bordeFuerte text-sm"
+        />
+      </div>
+      <div>
+        <label for="rep-cliente" class="block text-xs font-semibold text-ui-textoSuave mb-1">Empresa cliente</label>
+        <select
+          id="rep-cliente"
+          formControlName="clienteId"
+          class="px-3 py-2 rounded-control border border-ui-bordeFuerte text-sm bg-ui-tarjeta"
+        >
+          <option value="">Todas las empresas</option>
+          @for (c of clientes(); track c.id) {
+            <option [value]="c.id">{{ c.nombre }}</option>
+          }
+        </select>
+      </div>
+      <div>
+        <label for="rep-producto" class="block text-xs font-semibold text-ui-textoSuave mb-1">Producto</label>
+        <select
+          id="rep-producto"
+          formControlName="productoId"
+          class="px-3 py-2 rounded-control border border-ui-bordeFuerte text-sm bg-ui-tarjeta"
+        >
+          <option value="">Todos los productos</option>
+          @for (p of productos(); track p.id) {
+            <option [value]="p.id">{{ p.nombre }}</option>
+          }
+        </select>
+      </div>
+    </form>
+
+    @if (cargando()) {
+      <div class="bg-ui-tarjeta border border-ui-borde rounded-tarjeta p-12 text-center text-ui-textoSuave">
+        Calculando métricas de producción...
+      </div>
+    } @else {
+      @if (reporte(); as r) {
+        <div class="grid grid-cols-4 gap-4">
+          <app-kpi-card
+            etiqueta="Tapas producidas"
+            [valor]="formatNum(r.kpis.totalTapasProducidas)"
+            [subtitulo]="formatNum(r.kpis.cantidadActualizaciones) + ' cargas · Promedio ' + formatNum(r.kpis.promedioDiario) + '/día activo'"
+            tono="acento"
+          />
+          <app-kpi-card
+            etiqueta="Día más productivo"
+            [valor]="r.kpis.diaMasProductivo ? formatNum(r.kpis.diaMasProductivo.total) : 'Sin cargas'"
+            [subtitulo]="r.kpis.diaMasProductivo ? formatFecha(r.kpis.diaMasProductivo.fecha) : null"
+            tono="primario"
+          />
+          <app-kpi-card
+            etiqueta="Empleado más activo"
+            [valor]="r.kpis.empleadoMasActivo ? r.kpis.empleadoMasActivo.nombre : 'Sin actividad'"
+            [subtitulo]="
+              r.kpis.empleadoMasActivo
+                ? r.kpis.empleadoMasActivo.cantidadActualizaciones + ' cargas · ' + formatNum(r.kpis.empleadoMasActivo.totalTapas) + ' tapas'
+                : null
+            "
+            tono="acento"
+          />
+          <app-kpi-card
+            etiqueta="Entregas en término"
+            [valor]="r.cumplimiento.porcentajeEnTermino + '%'"
+            [subtitulo]="r.cumplimiento.enTermino + ' en fecha / ' + r.cumplimiento.fueraDePlazo + ' fuera de plazo'"
+            tono="exito"
+          />
+        </div>
+
+        <section class="bg-ui-tarjeta border border-ui-borde rounded-tarjeta p-6 shadow-sm">
+          <h2 class="text-lg font-bold text-marca-acento mb-1">Productividad por día (desglosada por producto)</h2>
+          <p class="text-xs text-ui-textoSuave mb-4">
+            Identificá de un vistazo los días pico de producción y qué productos concentraron el volumen.
+          </p>
+          <app-chart-canvas [config]="chartDiario()" [altura]="320" />
+        </section>
+
+        <div class="grid grid-cols-12 gap-6">
+          <section class="col-span-7 bg-ui-tarjeta border border-ui-borde rounded-tarjeta p-6 shadow-sm">
+            <h2 class="text-lg font-bold text-marca-acento mb-1">Actividad por empleado</h2>
+            <p class="text-xs text-ui-textoSuave mb-4">
+              Comparativa de actualizaciones de avance marcadas en la PC de producción y tapas acumuladas.
+            </p>
+
+            @if (r.actividadPorEmpleado.length === 0) {
+              <p class="text-sm text-ui-textoSuave py-8 text-center">No hubo actualizaciones en el rango elegido.</p>
+            } @else {
+              <app-chart-canvas [config]="chartEmpleados()" [altura]="260" />
+
+              <div class="mt-5 overflow-x-auto">
+                <table class="w-full text-sm">
+                  <thead class="text-left text-xs uppercase text-ui-textoSuave border-b border-ui-borde">
+                    <tr>
+                      <th class="py-2">Empleado</th>
+                      <th class="py-2 text-right">Actualizaciones</th>
+                      <th class="py-2 text-right">Total tapas</th>
+                      <th class="py-2 text-right">Última carga</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-ui-borde/60">
+                    @for (e of r.actividadPorEmpleado; track e.usuarioId) {
+                      <tr>
+                        <td class="py-2.5 font-semibold text-marca-acento">
+                          {{ e.nombre }}
+                          <span class="ml-1.5 text-[11px] font-normal text-ui-textoSuave">{{ e.rolNombre }}</span>
+                        </td>
+                        <td class="py-2.5 text-right font-bold text-marca-primario tabular-nums">
+                          {{ formatNum(e.cantidadActualizaciones) }}
+                        </td>
+                        <td class="py-2.5 text-right font-bold tabular-nums">{{ formatNum(e.totalTapas) }}</td>
+                        <td class="py-2.5 text-right text-xs text-ui-textoSuave tabular-nums">
+                          {{ formatFechaHora(e.ultimaActividad) }}
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </section>
+
+          <section class="col-span-5 bg-ui-tarjeta border border-ui-borde rounded-tarjeta p-6 shadow-sm flex flex-col justify-between">
+            <div>
+              <h2 class="text-lg font-bold text-marca-acento mb-1">Cumplimiento de plazos</h2>
+              <p class="text-xs text-ui-textoSuave mb-4">
+                Pedidos despachados en fecha vs. fuera de plazo y estado actual de pedidos abiertos.
+              </p>
+              <app-chart-canvas [config]="chartCumplimiento()" [altura]="260" />
+            </div>
+
+            <div class="grid grid-cols-3 gap-3 pt-4 mt-4 border-t border-ui-borde text-center">
+              <div class="p-3 rounded-control bg-ui-sutil">
+                <div class="text-xl font-extrabold text-marca-acento tabular-nums">{{ r.cumplimiento.abiertosTotales }}</div>
+                <div class="text-[11px] text-ui-textoSuave font-semibold">Abiertos</div>
+              </div>
+              <div class="p-3 rounded-control bg-estado-avisoSuave">
+                <div class="text-xl font-extrabold text-estado-aviso tabular-nums">{{ r.cumplimiento.abiertosEnRiesgo }}</div>
+                <div class="text-[11px] text-estado-aviso font-semibold">En riesgo (≤2d)</div>
+              </div>
+              <div class="p-3 rounded-control bg-estado-peligroSuave">
+                <div class="text-xl font-extrabold text-estado-peligro tabular-nums">{{ r.cumplimiento.abiertosVencidos }}</div>
+                <div class="text-[11px] text-estado-peligro font-semibold">Vencidos</div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div class="grid grid-cols-12 gap-6">
+          <section class="col-span-7 bg-ui-tarjeta border border-ui-borde rounded-tarjeta p-6 shadow-sm">
+            <h2 class="text-lg font-bold text-marca-acento mb-4">Volumen por empresa cliente</h2>
+            <app-chart-canvas [config]="chartClientes()" [altura]="280" />
+          </section>
+
+          <section class="col-span-5 bg-ui-tarjeta border border-ui-borde rounded-tarjeta p-6 shadow-sm">
+            <h2 class="text-lg font-bold text-marca-acento mb-4">Resumen por producto</h2>
+            <table class="w-full text-sm">
+              <thead class="text-left text-xs uppercase text-ui-textoSuave border-b border-ui-borde">
+                <tr>
+                  <th class="py-2">Producto</th>
+                  <th class="py-2 text-right">Pedido</th>
+                  <th class="py-2 text-right">Fabricado</th>
+                  <th class="py-2 text-right">Despachado</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-ui-borde/60">
+                @for (vp of r.volumenPorProducto; track vp.productoId) {
+                  <tr>
+                    <td class="py-2.5 font-semibold text-marca-acento">{{ vp.productoNombre }}</td>
+                    <td class="py-2.5 text-right tabular-nums">{{ formatNum(vp.pedido) }}</td>
+                    <td class="py-2.5 text-right font-semibold text-estado-exito tabular-nums">{{ formatNum(vp.fabricado) }}</td>
+                    <td class="py-2.5 text-right font-semibold text-estado-info tabular-nums">{{ formatNum(vp.despachado) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </section>
+        </div>
+      }
+    }
+  </main>
+</div>

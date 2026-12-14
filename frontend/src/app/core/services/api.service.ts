@@ -1,0 +1,257 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import {
+  ClienteDto,
+  EstadoDto,
+  OperarioPlantaDto,
+  PedidoDetalleDto,
+  PedidoResumenDto,
+  ProductoDto,
+  ReporteResumenDto,
+  RolDto,
+  TvTableroDto,
+  UsuarioDto,
+} from '../models/api.models';
+
+@Injectable({ providedIn: 'root' })
+export class ApiService {
+  private readonly http = inject(HttpClient);
+
+  // Pedidos
+  listarPedidos(filtros?: {
+    clienteId?: string;
+    productoId?: string;
+    estadoId?: string;
+    incluirInactivos?: boolean;
+  }) {
+    let params = new HttpParams();
+    if (filtros?.clienteId) params = params.set('clienteId', filtros.clienteId);
+    if (filtros?.productoId) params = params.set('productoId', filtros.productoId);
+    if (filtros?.estadoId) params = params.set('estadoId', filtros.estadoId);
+    if (filtros?.incluirInactivos) params = params.set('incluirInactivos', 'true');
+    return firstValueFrom(this.http.get<PedidoResumenDto[]>('/api/pedidos', { params }));
+  }
+
+  listarPedidosPlanta() {
+    return firstValueFrom(this.http.get<PedidoResumenDto[]>('/api/pedidos/planta'));
+  }
+
+  obtenerPedido(id: string) {
+    return firstValueFrom(this.http.get<PedidoDetalleDto>(`/api/pedidos/${id}`));
+  }
+
+  crearPedido(payload: {
+    clienteId: string;
+    fechaInicio: string;
+    fechaEntrega: string;
+    metaFechaHora?: string | null;
+    observaciones?: string | null;
+    items: Array<{ productoId: string; cantidadPedida: number; metaCantidad?: number | null }>;
+  }) {
+    return firstValueFrom(this.http.post<PedidoResumenDto>('/api/pedidos', payload));
+  }
+
+  actualizarPedido(
+    id: string,
+    payload: {
+      clienteId?: string;
+      estadoId?: string;
+      fechaInicio?: string;
+      fechaEntrega?: string;
+      metaFechaHora?: string | null;
+      observaciones?: string | null;
+      activo?: boolean;
+      items?: Array<{
+        id?: string;
+        productoId: string;
+        cantidadPedida: number;
+        metaCantidad?: number | null;
+      }>;
+    },
+  ) {
+    return firstValueFrom(this.http.patch<PedidoResumenDto>(`/api/pedidos/${id}`, payload));
+  }
+
+  desactivarPedido(id: string) {
+    return firstValueFrom(this.http.delete(`/api/pedidos/${id}`));
+  }
+
+  // Avances
+  registrarAvancePlanta(payload: { pedidoItemId: string; cantidad: number; pinToken: string }) {
+    return firstValueFrom(this.http.post('/api/avances/planta', payload));
+  }
+
+  registrarAvanceOficina(payload: { pedidoItemId: string; cantidad: number; usuarioId?: string }) {
+    return firstValueFrom(this.http.post('/api/avances', payload));
+  }
+
+  anularAvance(id: string) {
+    return firstValueFrom(this.http.patch(`/api/avances/${id}/anular`, {}));
+  }
+
+  reactivarAvance(id: string) {
+    return firstValueFrom(this.http.patch(`/api/avances/${id}/reactivar`, {}));
+  }
+
+  // Despachos
+  registrarDespacho(payload: {
+    pedidoId: string;
+    numeroRemito?: string | null;
+    observacion?: string | null;
+    fechaDespacho?: string;
+    items: Array<{ pedidoItemId: string; cantidad: number }>;
+  }) {
+    return firstValueFrom(this.http.post('/api/despachos', payload));
+  }
+
+  anularDespacho(id: string) {
+    return firstValueFrom(this.http.patch(`/api/despachos/${id}/anular`, {}));
+  }
+
+  reactivarDespacho(id: string) {
+    return firstValueFrom(this.http.patch(`/api/despachos/${id}/reactivar`, {}));
+  }
+
+  // Clientes
+  listarClientes(incluirInactivos = false) {
+    const params = incluirInactivos ? new HttpParams().set('incluirInactivos', 'true') : undefined;
+    return firstValueFrom(this.http.get<ClienteDto[]>('/api/clientes', { params }));
+  }
+
+  crearCliente(payload: { nombre: string; observaciones?: string | null }) {
+    return firstValueFrom(this.http.post<ClienteDto>('/api/clientes', payload));
+  }
+
+  actualizarCliente(
+    id: string,
+    payload: { nombre?: string; observaciones?: string | null; activo?: boolean },
+  ) {
+    return firstValueFrom(this.http.patch<ClienteDto>(`/api/clientes/${id}`, payload));
+  }
+
+  desactivarCliente(id: string) {
+    return firstValueFrom(this.http.delete(`/api/clientes/${id}`));
+  }
+
+  // Productos
+  listarProductos(incluirInactivos = false) {
+    const params = incluirInactivos ? new HttpParams().set('incluirInactivos', 'true') : undefined;
+    return firstValueFrom(this.http.get<ProductoDto[]>('/api/productos', { params }));
+  }
+
+  crearProducto(payload: { nombre: string; unidadesPorBulto?: number | null }) {
+    return firstValueFrom(this.http.post<ProductoDto>('/api/productos', payload));
+  }
+
+  actualizarProducto(
+    id: string,
+    payload: { nombre?: string; unidadesPorBulto?: number | null; activo?: boolean },
+  ) {
+    return firstValueFrom(this.http.patch<ProductoDto>(`/api/productos/${id}`, payload));
+  }
+
+  desactivarProducto(id: string) {
+    return firstValueFrom(this.http.delete(`/api/productos/${id}`));
+  }
+
+  // Usuarios
+  listarUsuariosPlanta() {
+    return firstValueFrom(this.http.get<OperarioPlantaDto[]>('/api/usuarios/planta'));
+  }
+
+  listarUsuarios(incluirInactivos = false) {
+    const params = incluirInactivos ? new HttpParams().set('incluirInactivos', 'true') : undefined;
+    return firstValueFrom(this.http.get<UsuarioDto[]>('/api/usuarios', { params }));
+  }
+
+  crearUsuario(payload: {
+    nombre: string;
+    usuario?: string | null;
+    password?: string | null;
+    pin?: string | null;
+    rolId: string;
+  }) {
+    return firstValueFrom(this.http.post<UsuarioDto>('/api/usuarios', payload));
+  }
+
+  actualizarUsuario(
+    id: string,
+    payload: {
+      nombre?: string;
+      usuario?: string | null;
+      password?: string;
+      pin?: string;
+      rolId?: string;
+      activo?: boolean;
+    },
+  ) {
+    return firstValueFrom(this.http.patch<UsuarioDto>(`/api/usuarios/${id}`, payload));
+  }
+
+  desactivarUsuario(id: string) {
+    return firstValueFrom(this.http.delete(`/api/usuarios/${id}`));
+  }
+
+  // Roles y Estados
+  listarRoles(incluirInactivos = false) {
+    const params = incluirInactivos ? new HttpParams().set('incluirInactivos', 'true') : undefined;
+    return firstValueFrom(this.http.get<RolDto[]>('/api/roles', { params }));
+  }
+
+  crearRol(payload: { nombre: string; descripcion?: string | null }) {
+    return firstValueFrom(this.http.post<RolDto>('/api/roles', payload));
+  }
+
+  actualizarRol(
+    id: string,
+    payload: { nombre?: string; descripcion?: string | null; activo?: boolean },
+  ) {
+    return firstValueFrom(this.http.patch<RolDto>(`/api/roles/${id}`, payload));
+  }
+
+  desactivarRol(id: string) {
+    return firstValueFrom(this.http.delete(`/api/roles/${id}`));
+  }
+
+  listarEstados(incluirInactivos = false) {
+    const params = incluirInactivos ? new HttpParams().set('incluirInactivos', 'true') : undefined;
+    return firstValueFrom(this.http.get<EstadoDto[]>('/api/estados', { params }));
+  }
+
+  crearEstado(payload: { nombre: string; descripcion?: string | null }) {
+    return firstValueFrom(this.http.post<EstadoDto>('/api/estados', payload));
+  }
+
+  actualizarEstado(
+    id: string,
+    payload: { nombre?: string; descripcion?: string | null; activo?: boolean },
+  ) {
+    return firstValueFrom(this.http.patch<EstadoDto>(`/api/estados/${id}`, payload));
+  }
+
+  desactivarEstado(id: string) {
+    return firstValueFrom(this.http.delete(`/api/estados/${id}`));
+  }
+
+  // Reportes
+  obtenerReporte(filtros: {
+    desde?: string;
+    hasta?: string;
+    clienteId?: string;
+    productoId?: string;
+  }) {
+    let params = new HttpParams();
+    if (filtros.desde) params = params.set('desde', filtros.desde);
+    if (filtros.hasta) params = params.set('hasta', filtros.hasta);
+    if (filtros.clienteId) params = params.set('clienteId', filtros.clienteId);
+    if (filtros.productoId) params = params.set('productoId', filtros.productoId);
+    return firstValueFrom(this.http.get<ReporteResumenDto>('/api/reportes/resumen', { params }));
+  }
+
+  // TV
+  obtenerTableroTv(token: string) {
+    const params = new HttpParams().set('token', token);
+    return firstValueFrom(this.http.get<TvTableroDto>('/api/tv/tablero', { params }));
+  }
+}

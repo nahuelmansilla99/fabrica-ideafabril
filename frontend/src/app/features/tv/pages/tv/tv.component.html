@@ -1,0 +1,112 @@
+<div class="min-h-screen bg-tv-fondo text-tv-texto flex flex-col">
+  <header class="bg-marca-primario px-10 py-5 flex items-center justify-between shadow-lg">
+    <div>
+      <div class="font-black tracking-[0.18em] text-3xl">IDEA FABRIL</div>
+      <div class="text-sm text-white/85">Tablero en vivo · Centro de Producción</div>
+    </div>
+
+    @if (datos(); as d) {
+      <div class="flex items-center gap-8">
+        <div class="text-center">
+          <div class="text-4xl font-black tabular-nums">{{ d.resumen.abiertos }}</div>
+          <div class="text-xs uppercase tracking-wider text-white/85">Abiertos</div>
+        </div>
+        <div class="text-center px-6 border-x border-white/25">
+          <div class="text-4xl font-black tabular-nums text-estado-avisoSuave">{{ d.resumen.atencion }}</div>
+          <div class="text-xs uppercase tracking-wider text-white/85">Atención</div>
+        </div>
+        <div class="text-center">
+          <div class="text-4xl font-black tabular-nums text-estado-exitoSuave">{{ d.resumen.listos }}</div>
+          <div class="text-xs uppercase tracking-wider text-white/85">Listos</div>
+        </div>
+      </div>
+    }
+
+    <div class="text-right">
+      <div class="text-5xl font-black tabular-nums leading-none">{{ reloj.horaCorta() }}</div>
+      <div class="text-sm text-white/85 capitalize mt-1">{{ reloj.fecha() }}</div>
+    </div>
+  </header>
+
+  <main class="flex-1 p-8">
+    @if (error()) {
+      <div class="max-w-xl mx-auto mt-20 p-8 rounded-tarjeta bg-estado-peligro/20 border border-estado-peligro text-center">
+        <h1 class="text-2xl font-bold text-estado-peligroSuave mb-2">Acceso TV no válido</h1>
+        <p class="text-tv-texto">{{ error() }}</p>
+      </div>
+    } @else {
+      @if (datos(); as d) {
+        @if (d.pedidos.length === 0) {
+          <div class="text-center text-tv-textoSuave text-2xl mt-24">
+            No hay pedidos pendientes en producción.
+          </div>
+        } @else {
+          <div class="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-6">
+            @for (pedido of d.pedidos; track pedido.id) {
+              <article
+                class="rounded-tarjeta p-6 border-2 bg-tv-tarjeta flex flex-col gap-4"
+                [class]="
+                  pedido.resumen.alerta === 'VENCIDO'
+                    ? 'border-estado-peligro'
+                    : pedido.resumen.requiereAtencion
+                      ? 'border-estado-aviso'
+                      : 'border-tv-borde'
+                "
+              >
+                <div class="flex items-start justify-between gap-3">
+                  <div>
+                    <div class="text-2xl font-extrabold text-white leading-tight">
+                      {{ pedido.cliente.nombre }}
+                    </div>
+                    <div class="text-sm text-tv-textoSuave font-mono">{{ pedido.codigo }}</div>
+                  </div>
+                  <app-badge-alerta
+                    [alerta]="pedido.resumen.alerta"
+                    [etiqueta]="pedido.resumen.etiquetaAlerta"
+                    [oscuro]="true"
+                  />
+                </div>
+
+                @if (pedido.metaFechaHora) {
+                  <div class="px-3.5 py-2 rounded-control bg-estado-aviso/20 border border-estado-aviso/40 text-estado-avisoSuave text-sm font-semibold">
+                    Meta: {{ formatFechaHora(pedido.metaFechaHora) }}
+                  </div>
+                }
+
+                <div class="space-y-3">
+                  @for (item of pedido.items; track item.id) {
+                    <div class="bg-tv-sutil/80 rounded-control p-3.5 space-y-2">
+                      <div class="flex items-baseline justify-between gap-3">
+                        <span class="text-lg font-bold text-white">{{ item.productoNombre }}</span>
+                        <span class="text-lg font-bold tabular-nums text-tv-progreso">
+                          {{ formatNum(item.fabricado) }} / {{ formatNum(item.cantidadPedida) }}
+                        </span>
+                      </div>
+                      <app-barra-progreso
+                        [porcentajeFabricado]="item.porcentajeFabricado"
+                        [oscuro]="true"
+                        altura="lg"
+                      />
+                      <div class="flex justify-between text-xs text-tv-textoSuave tabular-nums">
+                        <span>Pendiente: {{ formatNum(item.pendienteFabricar) }}</span>
+                        <span>Despachado: {{ formatNum(item.despachado) }}</span>
+                      </div>
+                    </div>
+                  }
+                </div>
+
+                <app-timeline-pedido
+                  [fechaInicio]="pedido.fechaInicio"
+                  [fechaEntrega]="pedido.fechaEntrega"
+                  [diasRestantes]="pedido.resumen.diasRestantes"
+                  [despachado]="pedido.estado.nombre === 'DESPACHADO'"
+                  [oscuro]="true"
+                />
+              </article>
+            }
+          </div>
+        }
+      }
+    }
+  </main>
+</div>

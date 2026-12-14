@@ -1,0 +1,190 @@
+<app-modal
+  [abierto]="abierto()"
+  [titulo]="pedido() ? 'Editar pedido ' + pedido()?.codigo : 'Nuevo pedido multi-producto'"
+  tamano="xl"
+  variante="acento"
+  (cerrar)="cerrar.emit()"
+>
+  <form [formGroup]="form" (ngSubmit)="guardar()" class="space-y-5">
+    <app-alerta-banner tipo="error" [mensaje]="error()" />
+
+    <div class="grid grid-cols-2 gap-4">
+      <div>
+        <label for="ped-cliente" class="block text-sm font-semibold text-marca-acento mb-1">
+          Empresa cliente
+        </label>
+        <select
+          id="ped-cliente"
+          formControlName="clienteId"
+          class="w-full px-3 py-2 rounded-control border border-ui-bordeFuerte bg-ui-tarjeta"
+        >
+          <option value="">Seleccionar cliente...</option>
+          @for (c of clientes(); track c.id) {
+            <option [value]="c.id">{{ c.nombre }}</option>
+          }
+        </select>
+      </div>
+
+      @if (pedido()) {
+        <div>
+          <label for="ped-estado" class="block text-sm font-semibold text-marca-acento mb-1">
+            Estado
+          </label>
+          <select
+            id="ped-estado"
+            formControlName="estadoId"
+            class="w-full px-3 py-2 rounded-control border border-ui-bordeFuerte bg-ui-tarjeta"
+          >
+            @for (e of estados(); track e.id) {
+              <option [value]="e.id">{{ e.nombre }}</option>
+            }
+          </select>
+        </div>
+      }
+    </div>
+
+    <div class="grid grid-cols-2 gap-4">
+      <div>
+        <label for="ped-inicio" class="block text-sm font-semibold text-marca-acento mb-1">
+          Fecha de inicio
+        </label>
+        <input
+          id="ped-inicio"
+          type="date"
+          formControlName="fechaInicio"
+          class="w-full px-3 py-2 rounded-control border border-ui-bordeFuerte"
+        />
+      </div>
+      <div>
+        <label for="ped-entrega" class="block text-sm font-semibold text-marca-acento mb-1">
+          Fecha de entrega
+        </label>
+        <input
+          id="ped-entrega"
+          type="date"
+          formControlName="fechaEntrega"
+          class="w-full px-3 py-2 rounded-control border border-ui-bordeFuerte"
+        />
+      </div>
+    </div>
+
+    <div class="p-4 rounded-control border border-ui-borde bg-ui-sutil space-y-3">
+      <label class="inline-flex items-center gap-2 text-sm font-semibold text-marca-acento cursor-pointer">
+        <input type="checkbox" formControlName="usarMeta" class="w-4 h-4 rounded" />
+        Fijar meta horaria y/o meta de cantidad (opcional)
+      </label>
+
+      @if (form.controls.usarMeta.value) {
+        <div class="grid grid-cols-2 gap-4 pt-1">
+          <div>
+            <label for="ped-meta" class="block text-xs font-semibold text-ui-textoSuave mb-1">
+              Fecha y hora de la meta (hora Argentina)
+            </label>
+            <input
+              id="ped-meta"
+              type="datetime-local"
+              formControlName="metaFechaHoraLocal"
+              class="w-full px-3 py-2 rounded-control border border-ui-bordeFuerte text-sm"
+            />
+          </div>
+        </div>
+      }
+    </div>
+
+    <div>
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-sm font-bold text-marca-acento">Productos del pedido</span>
+        <button
+          type="button"
+          (click)="agregarLinea()"
+          class="px-3 py-1 rounded-control bg-marca-acentoSuave text-marca-acento text-xs font-bold hover:opacity-85"
+        >
+          + Agregar otro producto
+        </button>
+      </div>
+
+      <div formArrayName="items" class="space-y-2.5">
+        @for (linea of itemsArray.controls; track $index; let idx = $index) {
+          <div
+            [formGroupName]="idx"
+            class="grid grid-cols-12 gap-2.5 items-end p-3 rounded-control border border-ui-borde bg-ui-tarjeta"
+          >
+            <div class="col-span-6">
+              <label class="block text-xs font-semibold text-ui-textoSuave mb-1">Producto</label>
+              <select
+                formControlName="productoId"
+                class="w-full px-3 py-2 rounded-control border border-ui-bordeFuerte text-sm bg-ui-tarjeta"
+              >
+                <option value="">Seleccionar producto...</option>
+                @for (p of productos(); track p.id) {
+                  <option [value]="p.id">{{ p.nombre }}</option>
+                }
+              </select>
+            </div>
+            <div class="col-span-2">
+              <label class="block text-xs font-semibold text-ui-textoSuave mb-1">Cantidad pedida</label>
+              <input
+                type="number"
+                min="1"
+                formControlName="cantidadPedida"
+                class="w-full px-3 py-2 rounded-control border border-ui-bordeFuerte text-sm"
+              />
+            </div>
+            <div class="col-span-3">
+              <label class="block text-xs font-semibold text-ui-textoSuave mb-1">Meta cantidad (opc.)</label>
+              <input
+                type="number"
+                min="1"
+                formControlName="metaCantidad"
+                placeholder="Sin meta"
+                class="w-full px-3 py-2 rounded-control border border-ui-bordeFuerte text-sm"
+              />
+            </div>
+            <div class="col-span-1 text-right">
+              @if (itemsArray.length > 1) {
+                <button
+                  type="button"
+                  (click)="quitarLinea(idx)"
+                  class="px-2.5 py-2 rounded-control text-estado-peligro hover:bg-estado-peligroSuave text-xs font-bold"
+                  title="Quitar línea"
+                >
+                  ✕
+                </button>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+
+    <div>
+      <label for="ped-obs" class="block text-sm font-semibold text-marca-acento mb-1">
+        Observaciones (opcional)
+      </label>
+      <textarea
+        id="ped-obs"
+        formControlName="observaciones"
+        rows="2"
+        class="w-full px-3 py-2 rounded-control border border-ui-bordeFuerte text-sm"
+        placeholder="Indicaciones de embalaje, prioridad o entrega..."
+      ></textarea>
+    </div>
+
+    <div class="flex items-center justify-end gap-3 pt-3 border-t border-ui-borde">
+      <button
+        type="button"
+        (click)="cerrar.emit()"
+        class="px-4 py-2 rounded-control border border-ui-bordeFuerte text-sm font-semibold text-ui-texto"
+      >
+        Cancelar
+      </button>
+      <button
+        type="submit"
+        [disabled]="guardando() || form.invalid"
+        class="px-6 py-2 rounded-control bg-marca-acento hover:bg-marca-acentoHover text-white text-sm font-bold disabled:opacity-50"
+      >
+        {{ guardando() ? 'Guardando...' : 'Guardar pedido' }}
+      </button>
+    </div>
+  </form>
+</app-modal>

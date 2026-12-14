@@ -1,0 +1,43 @@
+<div
+  class="rounded-control px-3.5 py-2.5"
+  [class]="oscuro() ? 'bg-tv-sutil/80 border border-tv-borde' : 'bg-ui-timeline'"
+>
+  <div class="flex items-baseline justify-between gap-3 text-sm font-semibold">
+    <span [class]="oscuro() ? 'text-tv-textoSuave' : 'text-marca-acento'">Plazo de entrega</span>
+    <span [class]="claseEtiqueta()">{{ textoPlazo() }}</span>
+  </div>
+
+  <div
+    class="relative h-1.5 my-2.5 mx-1 rounded-full"
+    [class]="oscuro() ? 'bg-tv-borde' : 'bg-timeline-pista'"
+    aria-hidden="true"
+  >
+    <div
+      class="absolute inset-y-0 left-0 rounded-full"
+      [class]="oscuro() ? 'bg-tv-progreso' : 'bg-timeline-transcurrido'"
+      [style.width.%]="posicionPorcentaje()"
+    ></div>
+    @if (gradienteFinesDeSemana(); as grad) {
+      <span class="absolute inset-0 rounded-full opacity-90" [style.backgroundImage]="grad"></span>
+    }
+    <span
+      class="absolute top-1/2 w-3 h-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 shadow"
+      [class]="oscuro() ? 'bg-white border-tv-fondo' : 'bg-marca-acento border-white'"
+      [style.left.%]="posicionPorcentaje()"
+    ></span>
+  </div>
+
+  <div
+    class="flex items-center justify-between text-xs"
+    [class]="oscuro() ? 'text-tv-textoSuave' : 'text-ui-textoSuave'"
+  >
+    <span>Inicio · {{ inicioTexto() }}</span>
+    @if (gradienteFinesDeSemana()) {
+      <span class="inline-flex items-center gap-1.5">
+        <span class="inline-block w-3 h-2 rounded-sm bg-timeline-finde"></span>
+        Sáb y dom
+      </span>
+    }
+    <span>Entrega · {{ entregaTexto() }}</span>
+  </div>
+</div>

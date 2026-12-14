@@ -1,0 +1,171 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import * as argon2 from 'argon2';
+import { Repository } from 'typeorm';
+import { ROLES_BASE } from '../../common/constants/dominio.constants';
+import { Rol, Usuario } from '../../database/entities';
+import { ActualizarUsuarioDto, CrearUsuarioDto } from './dto/usuario.dto';
+
+@Injectable()
+export class UsuariosService {
+  constructor(
+    @InjectRepository(Usuario)
+    private readonly usuarioRepo: Repository<Usuario>,
+    @InjectRepository(Rol)
+    private readonly rolRepo: Repository<Rol>,
+  ) {}
+
+  listar(incluirInactivos = false): Promise<Usuario[]> {
+    return this.usuarioRepo.find({
+      where: incluirInactivos ? {} : { activo: true },
+      relations: { rol: true },
+      order: { nombre: 'ASC' },
+    });
+  }
+
+  async listarParaPlanta(): Promise<Array<{ id: string; nombre: string; rolNombre: string }>> {
+    const usuarios = await this.usuarioRepo
+      .createQueryBuilder('u')
+      .innerJoinAndSelect('u.rol', 'rol')
+      .where('u.activo = true')
+      .andWhere('rol.activo = true')
+      .andWhere('rol.nombre != :estacion', { estacion: ROLES_BASE.ESTACION_PLANTA })
+      .andWhere('u.pinHash IS NOT NULL')
+      .orderBy('u.nombre', 'ASC')
+      .getMany();
+
+    return usuarios.map((u) => ({
+      id: u.id,
+      nombre: u.nombre,
+      rolNombre: u.rol.nombre,
+    }));
+  }
+
+  async crear(dto: CrearUsuarioDto): Promise<Usuario> {
+    const rol = await this.rolRepo.findOne({ where: { id: dto.rolId, activo: true } });
+    if (!rol) {
+      throw new BadRequestException('El rol seleccionado no existe o está inactivo.');
+    }
+
+    const usuarioNormalizado = dto.usuario?.trim() || null;
+    const esEstacionPlanta = rol.nombre === ROLES_BASE.ESTACION_PLANTA;
+    const requiereCredencialesLogin =
+      rol.nombre === ROLES_BASE.SYSADMIN ||
+      rol.nombre === ROLES_BASE.ADMIN ||
+      esEstacionPlanta;
+
+    if (requiereCredencialesLogin && (!usuarioNormalizado || !dto.password)) {
+      throw new BadRequestException(
+        `Los usuarios con rol ${rol.nombre} requieren nombre de usuario y contraseña.`,
+      );
+    }
+
+    if (!esEstacionPlanta && !dto.pin) {
+      throw new BadRequestException(
+        `Los usuarios con rol ${rol.nombre} requieren un PIN numérico de 4 a 6 dígitos.`,
+      );
+    }
+
+    if (usuarioNormalizado) {
+      const duplicado = await this.usuarioRepo
+        .createQueryBuilder('u')
+        .where('LOWER(u.usuario) = LOWER(:usuario)', { usuario: usuarioNormalizado })
+        .getOne();
+      if (duplicado) {
+        throw new ConflictException(`El nombre de usuario "${usuarioNormalizado}" ya está en uso.`);
+      }
+    }
+
+    const entidad = this.usuarioRepo.create({
+      nombre: dto.nombre.trim(),
+      usuario: usuarioNormalizado,
+      passwordHash: dto.password ? await argon2.hash(dto.password) : null,
+      pinHash: esEstacionPlanta ? null : await argon2.hash(dto.pin!),
+      rolId: rol.id,
+      activo: true,
+    });
+
+    const guardado = await this.usuarioRepo.save(entidad);
+    return this.usuarioRepo.findOneOrFail({
+      where: { id: guardado.id },
+      relations: { rol: true },
+    });
+  }
+
+  async actualizar(id: string, dto: ActualizarUsuarioDto, solicitanteId: string): Promise<Usuario> {
+    const usuario = await this.usuarioRepo.findOne({
+      where: { id },
+      relations: { rol: true },
+    });
+    if (!usuario) {
+      throw new NotFoundException('Usuario no encontrado.');
+    }
+
+    if (dto.activo === false && usuario.id === solicitanteId) {
+      throw new BadRequestException('No podés desactivar tu propio usuario.');
+    }
+
+    if (dto.nombre !== undefined) {
+      usuario.nombre = dto.nombre.trim();
+    }
+
+    if (dto.usuario !== undefined) {
+      const normalizado = dto.usuario?.trim() || null;
+      if (normalizado) {
+        const duplicado = await this.usuarioRepo
+          .createQueryBuilder('u')
+          .where('LOWER(u.usuario) = LOWER(:usuario)', { usuario: normalizado })
+          .andWhere('u.id != :id', { id })
+          .getOne();
+        if (duplicado) {
+          throw new ConflictException(`El nombre de usuario "${normalizado}" ya está en uso.`);
+        }
+      }
+      usuario.usuario = normalizado;
+    }
+
+    if (dto.rolId !== undefined) {
+      const rol = await this.rolRepo.findOne({ where: { id: dto.rolId, activo: true } });
+      if (!rol) {
+        throw new BadRequestException('El rol seleccionado no existe o está inactivo.');
+      }
+      usuario.rolId = rol.id;
+      usuario.rol = rol;
+    }
+
+    if (dto.password) {
+      usuario.passwordHash = await argon2.hash(dto.password);
+    }
+
+    if (dto.pin) {
+      usuario.pinHash = await argon2.hash(dto.pin);
+    }
+
+    if (dto.activo !== undefined) {
+      usuario.activo = dto.activo;
+    }
+
+    await this.usuarioRepo.save(usuario);
+    return this.usuarioRepo.findOneOrFail({
+      where: { id: usuario.id },
+      relations: { rol: true },
+    });
+  }
+
+  async desactivar(id: string, solicitanteId: string): Promise<Usuario> {
+    if (id === solicitanteId) {
+      throw new BadRequestException('No podés desactivar tu propio usuario.');
+    }
+    const usuario = await this.usuarioRepo.findOne({ where: { id }, relations: { rol: true } });
+    if (!usuario) {
+      throw new NotFoundException('Usuario no encontrado.');
+    }
+    usuario.activo = false;
+    return this.usuarioRepo.save(usuario);
+  }
+}

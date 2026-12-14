@@ -1,0 +1,34 @@
+@if (abierto()) {
+  <div
+    class="fixed inset-0 z-50 bg-tv-fondo/60 flex items-center justify-center p-6 overflow-y-auto"
+    role="dialog"
+    aria-modal="true"
+    (click)="alClickBackdrop($event)"
+  >
+    <div
+      class="bg-ui-tarjeta rounded-tarjeta shadow-2xl w-full border border-ui-borde overflow-hidden my-auto"
+      [class]="claseAncho()"
+    >
+      <header class="px-6 py-4 flex items-center justify-between gap-4" [class]="claseCabecera()">
+        <div>
+          @if (subtitulo()) {
+            <div class="text-xs uppercase tracking-wider opacity-80">{{ subtitulo() }}</div>
+          }
+          <h2 class="text-lg font-bold leading-snug">{{ titulo() }}</h2>
+        </div>
+
+        <button
+          type="button"
+          (click)="cerrar.emit()"
+          class="px-3 py-1.5 rounded-control bg-white/15 hover:bg-white/25 text-xs font-semibold transition"
+        >
+          {{ textoCerrar() }}
+        </button>
+      </header>
+
+      <div class="p-6 max-h-[82vh] overflow-y-auto">
+        <ng-content />
+      </div>
+    </div>
+  </div>
+}

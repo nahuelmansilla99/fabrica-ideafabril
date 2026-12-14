@@ -1,0 +1,10 @@
+{
+  "name": "ideafabril-interno",
+  "private": true,
+  "scripts": {
+    "up": "docker compose --env-file .env.local -f docker-compose.yml -f docker-compose.local.yml up --build",
+    "up:bg": "docker compose --env-file .env.local -f docker-compose.yml -f docker-compose.local.yml up --build -d",
+    "down": "docker compose --env-file .env.local -f docker-compose.yml -f docker-compose.local.yml down",
+    "reset:db": "docker compose --env-file .env.local -f docker-compose.yml -f docker-compose.local.yml down -v"
+  }
+}

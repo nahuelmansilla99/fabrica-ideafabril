@@ -1,0 +1,104 @@
+@if (pedido(); as ped) {
+  <app-modal
+    [abierto]="abierto()"
+    titulo="Registrar despacho (parcial o total)"
+    [subtitulo]="ped.cliente.nombre + ' · ' + ped.codigo"
+    tamano="lg"
+    variante="info"
+    (cerrar)="cerrar.emit()"
+  >
+    <form [formGroup]="form" (ngSubmit)="guardar()" class="space-y-4">
+      <app-alerta-banner tipo="error" [mensaje]="error()" />
+
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label for="desp-remito" class="block text-sm font-semibold text-marca-acento mb-1">
+            Número de remito (opcional)
+          </label>
+          <input
+            id="desp-remito"
+            type="text"
+            formControlName="numeroRemito"
+            placeholder="Ej. R-0001-00004910"
+            class="w-full px-3 py-2 rounded-control border border-ui-bordeFuerte text-sm"
+          />
+        </div>
+        <div>
+          <label for="desp-fecha" class="block text-sm font-semibold text-marca-acento mb-1">
+            Fecha y hora de despacho
+          </label>
+          <input
+            id="desp-fecha"
+            type="datetime-local"
+            formControlName="fechaDespachoLocal"
+            class="w-full px-3 py-2 rounded-control border border-ui-bordeFuerte text-sm"
+          />
+        </div>
+      </div>
+
+      <div formArrayName="lineas" class="space-y-2.5">
+        <div class="text-sm font-bold text-marca-acento">Cantidades que salen en este envío</div>
+        @for (linea of lineasArray.controls; track $index; let idx = $index) {
+          <div
+            [formGroupName]="idx"
+            class="p-3.5 rounded-control border border-ui-borde bg-ui-sutil flex items-center justify-between gap-4"
+          >
+            <div>
+              <div class="font-bold text-marca-acento">{{ linea.controls.productoNombre.value }}</div>
+              <div class="text-xs text-ui-textoSuave tabular-nums">
+                Listo en planta: <strong>{{ formatNum(linea.controls.listoEnPlanta.value) }}</strong> ·
+                Pendiente de despachar: <strong>{{ formatNum(linea.controls.pendienteDespacho.value) }}</strong>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                (click)="completarTodoListo(idx)"
+                class="px-2.5 py-1.5 rounded-control border border-ui-bordeFuerte text-xs font-semibold hover:bg-ui-fondo"
+              >
+                Todo listo
+              </button>
+              <input
+                type="number"
+                min="0"
+                [max]="linea.controls.pendienteDespacho.value"
+                formControlName="cantidad"
+                class="w-28 px-3 py-1.5 rounded-control border border-ui-bordeFuerte text-right font-bold tabular-nums"
+              />
+            </div>
+          </div>
+        }
+      </div>
+
+      <div>
+        <label for="desp-obs" class="block text-sm font-semibold text-marca-acento mb-1">
+          Observación (opcional)
+        </label>
+        <input
+          id="desp-obs"
+          type="text"
+          formControlName="observacion"
+          placeholder="Transporte, chofer o aclaración del envío..."
+          class="w-full px-3 py-2 rounded-control border border-ui-bordeFuerte text-sm"
+        />
+      </div>
+
+      <div class="flex items-center justify-end gap-3 pt-3 border-t border-ui-borde">
+        <button
+          type="button"
+          (click)="cerrar.emit()"
+          class="px-4 py-2 rounded-control border border-ui-bordeFuerte text-sm font-semibold text-ui-texto"
+        >
+          Cancelar
+        </button>
+        <button
+          type="submit"
+          [disabled]="guardando() || form.invalid"
+          class="px-6 py-2 rounded-control bg-estado-info hover:opacity-90 text-white text-sm font-bold disabled:opacity-50"
+        >
+          {{ guardando() ? 'Registrando...' : 'Confirmar despacho' }}
+        </button>
+      </div>
+    </form>
+  </app-modal>
+}

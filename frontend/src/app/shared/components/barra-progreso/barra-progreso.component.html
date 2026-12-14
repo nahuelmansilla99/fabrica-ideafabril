@@ -1,0 +1,17 @@
+<div
+  class="relative w-full rounded-full overflow-hidden"
+  [class]="(oscuro() ? 'bg-tv-borde' : 'bg-progreso-pista') + ' ' + claseAltura()"
+>
+  <div
+    class="absolute inset-y-0 left-0 transition-all duration-300"
+    [class]="oscuro() ? 'bg-tv-progreso' : 'bg-progreso-fabricado'"
+    [style.width.%]="porcentajeFabricado()"
+  ></div>
+
+  @if (porcentajeDespachado() !== null) {
+    <div
+      class="absolute inset-y-0 left-0 bg-progreso-despachado transition-all duration-300"
+      [style.width.%]="porcentajeDespachado()"
+    ></div>
+  }
+</div>

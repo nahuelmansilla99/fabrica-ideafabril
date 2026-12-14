@@ -1,0 +1,154 @@
+@if (item(); as itemSel) {
+  <app-modal
+    [abierto]="abierto()"
+    [titulo]="itemSel.productoNombre"
+    [subtitulo]="(pedido()?.cliente?.nombre ?? '') + ' · ' + (pedido()?.codigo ?? '')"
+    tamano="lg"
+    variante="acento"
+    textoCerrar="Cerrar (Esc)"
+    (cerrar)="manejarCerrar()"
+  >
+    <div class="space-y-5">
+      <app-alerta-banner tipo="error" [mensaje]="error()" />
+
+      @if (!pinToken()) {
+        <!-- PASO 1: Nombre + PIN -->
+        <div class="space-y-5">
+          <div>
+            <div class="text-sm font-bold text-marca-acento mb-2.5">1. Seleccioná tu nombre</div>
+            <div class="grid grid-cols-3 gap-2.5">
+              @for (op of operarios(); track op.id) {
+                <button
+                  type="button"
+                  (click)="seleccionarOperario(op)"
+                  class="px-4 py-3 rounded-control border text-left font-semibold transition"
+                  [class]="
+                    operarioSeleccionado()?.id === op.id
+                      ? 'border-marca-primario bg-marca-primarioSuave text-marca-primario ring-2 ring-marca-primario/30'
+                      : 'border-ui-bordeFuerte bg-ui-tarjeta text-marca-acento hover:bg-ui-sutil'
+                  "
+                >
+                  <div class="truncate">{{ op.nombre }}</div>
+                  <div class="text-[11px] font-normal text-ui-textoSuave">{{ op.rolNombre }}</div>
+                </button>
+              }
+            </div>
+          </div>
+
+          @if (operarioSeleccionado(); as op) {
+            <form [formGroup]="formPin" (ngSubmit)="validarPin()" class="pt-4 border-t border-ui-borde">
+              <label for="planta-pin" class="block text-sm font-bold text-marca-acento mb-2">
+                2. Ingresá tu PIN personal ({{ op.nombre }})
+              </label>
+              <div class="flex items-center gap-3">
+                <input
+                  #pinInput
+                  id="planta-pin"
+                  type="password"
+                  inputmode="numeric"
+                  maxlength="6"
+                  formControlName="pin"
+                  (input)="alEscribirPin()"
+                  placeholder="••••"
+                  class="w-48 px-4 py-3 text-2xl tracking-[0.4em] text-center font-bold rounded-control border-2 border-marca-acento focus:outline-none focus:ring-2 focus:ring-marca-primario"
+                />
+                <button
+                  type="submit"
+                  [disabled]="validandoPin() || formPin.invalid"
+                  class="px-5 py-3.5 rounded-control bg-marca-acento hover:bg-marca-acentoHover text-white font-bold disabled:opacity-50"
+                >
+                  {{ validandoPin() ? 'Verificando...' : 'Desbloquear' }}
+                </button>
+              </div>
+              <p class="text-xs text-ui-textoSuave mt-2">
+                Si tu PIN es de 4 dígitos se valida automáticamente al escribir el cuarto número.
+              </p>
+            </form>
+          }
+        </div>
+      } @else {
+        <!-- PASO 2: Cantidad / Atajos de bultos -->
+        <form [formGroup]="formCantidad" (ngSubmit)="guardar()" class="space-y-5">
+          <div class="flex items-center justify-between px-4 py-2.5 rounded-control bg-estado-exitoSuave border border-estado-exito/30 text-estado-exito text-sm">
+            <span>
+              Operario verificado: <strong>{{ operarioVerificadoNombre() }}</strong>
+            </span>
+            <span class="font-mono font-bold">Auto-bloqueo en {{ segundosRestantes() }}s</span>
+          </div>
+
+          <div class="text-sm text-ui-textoSuave tabular-nums">
+            Estado actual: <strong class="text-marca-acento">{{ formatNum(itemSel.fabricado) }}</strong> /
+            {{ formatNum(itemSel.cantidadPedida) }} fabricadas (faltan
+            <strong>{{ formatNum(itemSel.pendienteFabricar) }}</strong>).
+          </div>
+
+          @if (itemSel.unidadesPorBulto; as upb) {
+            <div>
+              <div class="text-sm font-bold text-marca-acento mb-2">
+                Atajos rápidos por bulto ({{ upb }} tapas por bulto)
+              </div>
+              <div class="grid grid-cols-4 gap-2.5">
+                @for (cantBultos of [1, 2, 3, 5]; track cantBultos) {
+                  <button
+                    type="button"
+                    (click)="sumarCantidad(cantBultos * upb)"
+                    class="py-3 px-3 rounded-control border-2 border-marca-acento/25 bg-ui-sutil hover:border-marca-acento hover:bg-marca-acentoSuave text-marca-acento font-bold transition"
+                  >
+                    <div class="text-base">+{{ cantBultos }} {{ cantBultos === 1 ? 'bulto' : 'bultos' }}</div>
+                    <div class="text-xs text-ui-textoSuave font-semibold">
+                      +{{ formatNum(cantBultos * upb) }} tapas
+                    </div>
+                  </button>
+                }
+              </div>
+            </div>
+          }
+
+          <div>
+            <label for="planta-cantidad" class="block text-sm font-bold text-marca-acento mb-1.5">
+              Cantidad exacta de tapas a sumar
+            </label>
+            <div class="flex items-center gap-3">
+              <input
+                #cantidadInput
+                id="planta-cantidad"
+                type="number"
+                min="1"
+                step="1"
+                formControlName="cantidad"
+                placeholder="Ej. 50 o 8"
+                class="w-56 px-4 py-3 text-2xl font-bold tabular-nums rounded-control border-2 border-marca-acento focus:outline-none focus:ring-2 focus:ring-marca-primario"
+              />
+              @if (formCantidad.controls.cantidad.value > 0) {
+                <button
+                  type="button"
+                  (click)="limpiarCantidad()"
+                  class="px-3 py-2 text-xs font-semibold text-ui-textoSuave hover:text-marca-acento"
+                >
+                  Limpiar
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="flex items-center justify-end gap-3 pt-4 border-t border-ui-borde">
+            <button
+              type="button"
+              (click)="manejarCerrar()"
+              class="px-5 py-2.5 rounded-control border border-ui-bordeFuerte font-semibold text-ui-texto hover:bg-ui-sutil"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              [disabled]="guardando() || formCantidad.invalid"
+              class="px-7 py-3 rounded-control bg-marca-primario hover:bg-marca-primarioOscuro text-white font-bold text-base shadow transition disabled:opacity-50"
+            >
+              {{ guardando() ? 'Guardando...' : 'Confirmar y bloquear' }}
+            </button>
+          </div>
+        </form>
+      }
+    </div>
+  </app-modal>
+}

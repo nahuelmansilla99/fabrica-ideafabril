@@ -1,0 +1,159 @@
+<div class="min-h-screen bg-ui-fondo flex flex-col">
+  <header class="bg-marca-primario text-white px-8 py-4 flex items-center justify-between shadow-sm">
+    <div class="flex items-center gap-5">
+      <div>
+        <div class="font-extrabold tracking-[0.14em] text-xl">IDEA FABRIL · PLANTA</div>
+        <div class="text-xs text-white/85">
+          Estación de carga rápida · Seleccioná tu nombre + PIN para registrar avances
+        </div>
+      </div>
+      @if (auth.esAdminOSysadmin()) {
+        <a
+          routerLink="/"
+          class="px-3.5 py-1.5 rounded-control bg-white/15 hover:bg-white/25 text-sm font-semibold transition"
+        >
+          ← Volver a Oficina
+        </a>
+      }
+    </div>
+    <div class="flex items-center gap-5">
+      <div class="text-right">
+        <div class="text-3xl font-bold tabular-nums leading-none">{{ reloj.hora() }}</div>
+        <div class="text-xs text-white/85 capitalize mt-1">{{ reloj.fecha() }}</div>
+      </div>
+      @if (auth.esEstacionPlanta()) {
+        <button
+          type="button"
+          (click)="cerrarSesionEstacion()"
+          class="px-3 py-1.5 rounded-control bg-white/15 hover:bg-white/25 text-xs font-semibold transition"
+        >
+          Cerrar estación
+        </button>
+      }
+    </div>
+  </header>
+
+  <main class="max-w-[1600px] w-full mx-auto px-8 py-6 flex-1 space-y-5">
+    <app-alerta-banner
+      tipo="exito"
+      [mensaje]="mensajeOk()"
+      [cerrable]="true"
+      (cerrar)="mensajeOk.set(null)"
+    />
+
+    <div class="flex items-center justify-between">
+      <div>
+        <h1 class="text-3xl font-bold text-marca-acento tracking-tight">Pedidos en producción</h1>
+        <p class="text-sm text-ui-textoSuave">
+          Hacé clic en <strong>+ Cargar avance</strong> en el producto que fabricaste. Se actualiza en vivo en oficina y TV.
+        </p>
+      </div>
+      <div class="flex items-center gap-3">
+        <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-estado-exitoSuave text-estado-exito text-xs font-semibold">
+          <span class="w-2 h-2 rounded-full bg-estado-exito animate-pulse"></span>
+          En vivo
+        </span>
+        <button
+          type="button"
+          (click)="cargarDatos()"
+          class="px-4 py-2 rounded-control border border-ui-borde bg-ui-tarjeta text-marca-acento text-sm font-semibold hover:bg-ui-sutil"
+        >
+          Actualizar
+        </button>
+      </div>
+    </div>
+
+    @if (cargando()) {
+      <div class="bg-ui-tarjeta border border-ui-borde rounded-tarjeta p-12 text-center text-ui-textoSuave">
+        Cargando pedidos activos...
+      </div>
+    } @else if (pedidos().length === 0) {
+      <div class="bg-ui-tarjeta border border-ui-borde rounded-tarjeta p-12 text-center text-ui-textoSuave">
+        No hay pedidos abiertos en este momento.
+      </div>
+    } @else {
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        @for (pedido of pedidos(); track pedido.id) {
+          <article class="bg-ui-tarjeta border border-ui-borde rounded-tarjeta p-6 shadow-sm flex flex-col gap-4">
+            <div class="flex items-start justify-between gap-4">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="text-lg font-extrabold text-marca-acento">{{ pedido.cliente.nombre }}</span>
+                  <span class="text-xs font-mono px-2 py-0.5 rounded bg-ui-fondo text-ui-textoSuave">{{ pedido.codigo }}</span>
+                </div>
+                @if (pedido.observaciones) {
+                  <p class="text-xs text-ui-textoSuave mt-1">{{ pedido.observaciones }}</p>
+                }
+              </div>
+              <app-badge-alerta [alerta]="pedido.resumen.alerta" [etiqueta]="pedido.resumen.etiquetaAlerta" />
+            </div>
+
+            @if (pedido.metaFechaHora) {
+              <div class="px-3.5 py-2 rounded-control bg-estado-avisoSuave border border-estado-aviso/30 text-estado-aviso text-xs font-semibold flex items-center justify-between">
+                <span>Meta horaria del pedido</span>
+                <span>{{ formatFechaHora(pedido.metaFechaHora) }}</span>
+              </div>
+            }
+
+            <div class="space-y-3">
+              @for (item of pedido.items; track item.id) {
+                <div class="border border-ui-borde rounded-control p-4 bg-ui-sutil space-y-2.5">
+                  <div class="flex items-center justify-between gap-4">
+                    <div>
+                      <div class="font-bold text-base text-marca-acento">{{ item.productoNombre }}</div>
+                      <div class="text-sm text-ui-textoSuave tabular-nums">
+                        Fabricado: <strong class="text-marca-acento">{{ formatNum(item.fabricado) }}</strong> /
+                        {{ formatNum(item.cantidadPedida) }}
+                        @if (item.pendienteFabricar > 0) {
+                          · Faltan <strong class="text-marca-primario">{{ formatNum(item.pendienteFabricar) }}</strong>
+                        } @else {
+                          · <strong class="text-estado-exito">Completo</strong>
+                        }
+                      </div>
+                      @if (item.metaCantidad) {
+                        <div class="text-xs text-estado-aviso font-medium mt-0.5">
+                          Meta de cantidad: {{ formatNum(item.metaCantidad) }} unidades
+                          @if (item.fabricado >= item.metaCantidad) {
+                            (Alcanzada)
+                          } @else {
+                            (Faltan {{ formatNum(item.metaCantidad - item.fabricado) }})
+                          }
+                        </div>
+                      }
+                    </div>
+
+                    <button
+                      type="button"
+                      (click)="abrirModalCarga(pedido, item)"
+                      class="shrink-0 px-4 py-2.5 rounded-control bg-marca-acento hover:bg-marca-acentoHover text-white font-bold text-sm shadow-sm transition"
+                    >
+                      + Cargar avance
+                    </button>
+                  </div>
+
+                  <app-barra-progreso [porcentajeFabricado]="item.porcentajeFabricado" />
+                </div>
+              }
+            </div>
+
+            <app-timeline-pedido
+              [fechaInicio]="pedido.fechaInicio"
+              [fechaEntrega]="pedido.fechaEntrega"
+              [diasRestantes]="pedido.resumen.diasRestantes"
+              [despachado]="pedido.estado.nombre === 'DESPACHADO'"
+            />
+          </article>
+        }
+      </div>
+    }
+  </main>
+
+  <app-carga-avance-modal
+    [abierto]="modalAbierto()"
+    [pedido]="pedidoSeleccionado()"
+    [item]="itemSeleccionado()"
+    [operarios]="operarios()"
+    (cerrar)="cerrarModal()"
+    (registrado)="alRegistrarAvance($event)"
+  />
+</div>

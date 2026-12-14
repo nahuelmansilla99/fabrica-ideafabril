@@ -1,0 +1,150 @@
+<div class="min-h-screen bg-ui-fondo flex flex-col">
+  <app-navbar />
+
+  <main class="max-w-[1600px] w-full mx-auto px-6 py-7 flex-1 space-y-6">
+    <div class="flex items-end justify-between gap-4">
+      <div>
+        <h1 class="text-4xl font-extrabold text-marca-acento tracking-tight">Tablero de entregas</h1>
+        <p class="text-sm text-ui-textoSuave mt-1">
+          Seguimiento en tiempo real de pedidos multi-producto, avances de planta y despachos parciales.
+        </p>
+      </div>
+      <div class="flex items-center gap-3">
+        <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-estado-exitoSuave text-estado-exito text-xs font-semibold">
+          <span class="w-2 h-2 rounded-full bg-estado-exito animate-pulse"></span>
+          En vivo
+        </span>
+        <button
+          type="button"
+          (click)="abrirNuevoPedido()"
+          class="px-5 py-2.5 rounded-control bg-marca-acento hover:bg-marca-acentoHover text-white font-bold text-sm shadow-sm transition"
+        >
+          + Nuevo pedido
+        </button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-4 gap-4">
+      <app-kpi-card
+        etiqueta="Pedidos abiertos"
+        [valor]="kpis().abiertos"
+        tono="acento"
+        [interactivo]="true"
+        [activo]="filtroKpi() === 'abiertos'"
+        (seleccionar)="toggleKpi('abiertos')"
+      />
+      <app-kpi-card
+        etiqueta="Requieren atención"
+        [valor]="kpis().atencion"
+        tono="aviso"
+        [interactivo]="true"
+        [activo]="filtroKpi() === 'atencion'"
+        (seleccionar)="toggleKpi('atencion')"
+      />
+      <app-kpi-card
+        etiqueta="Despacho parcial"
+        [valor]="kpis().parcial"
+        tono="info"
+        [interactivo]="true"
+        [activo]="filtroKpi() === 'parcial'"
+        (seleccionar)="toggleKpi('parcial')"
+      />
+      <app-kpi-card
+        etiqueta="Despachados"
+        [valor]="kpis().despachados"
+        tono="exito"
+        [interactivo]="true"
+        [activo]="filtroKpi() === 'despachados'"
+        (seleccionar)="toggleKpi('despachados')"
+      />
+    </div>
+
+    <form
+      [formGroup]="filtrosForm"
+      class="bg-ui-tarjeta border border-ui-borde rounded-control p-4 flex items-center justify-between gap-4 flex-wrap"
+    >
+      <div class="flex items-center gap-3 flex-wrap">
+        <select
+          formControlName="clienteId"
+          class="px-3.5 py-2 rounded-control border border-ui-bordeFuerte text-sm bg-ui-tarjeta"
+        >
+          <option value="">Todos los clientes</option>
+          @for (c of clientes(); track c.id) {
+            <option [value]="c.id">{{ c.nombre }}</option>
+          }
+        </select>
+
+        <select
+          formControlName="productoId"
+          class="px-3.5 py-2 rounded-control border border-ui-bordeFuerte text-sm bg-ui-tarjeta"
+        >
+          <option value="">Todos los productos</option>
+          @for (p of productos(); track p.id) {
+            <option [value]="p.id">{{ p.nombre }}</option>
+          }
+        </select>
+
+        <select
+          formControlName="estadoId"
+          class="px-3.5 py-2 rounded-control border border-ui-bordeFuerte text-sm bg-ui-tarjeta"
+        >
+          <option value="">Todos los estados</option>
+          @for (e of estados(); track e.id) {
+            <option [value]="e.id">{{ e.nombre }}</option>
+          }
+        </select>
+
+        @if (hayFiltrosActivos()) {
+          <button
+            type="button"
+            (click)="limpiarFiltros()"
+            class="px-3 py-2 rounded-control text-xs font-semibold text-marca-primario hover:bg-marca-primarioSuave"
+          >
+            Limpiar filtros
+          </button>
+        }
+      </div>
+
+      <div class="text-sm text-ui-textoSuave font-medium">
+        Mostrando <strong class="text-marca-acento">{{ pedidosFiltrados().length }}</strong> pedido(s)
+      </div>
+    </form>
+
+    @if (cargando()) {
+      <div class="bg-ui-tarjeta border border-ui-borde rounded-tarjeta p-12 text-center text-ui-textoSuave">
+        Cargando pedidos...
+      </div>
+    } @else if (pedidosFiltrados().length === 0) {
+      <div class="bg-ui-tarjeta border border-ui-borde rounded-tarjeta p-12 text-center text-ui-textoSuave">
+        No hay pedidos para los filtros seleccionados.
+      </div>
+    } @else {
+      <div class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+        @for (pedido of pedidosFiltrados(); track pedido.id) {
+          <app-pedido-card
+            [pedido]="pedido"
+            (editar)="abrirEditarPedido($event)"
+            (despachar)="abrirDespacho($event)"
+          />
+        }
+      </div>
+    }
+  </main>
+
+  <app-pedido-form-modal
+    [abierto]="modalPedidoAbierto()"
+    [pedido]="pedidoEditando()"
+    [clientes]="clientes()"
+    [productos]="productos()"
+    [estados]="estados()"
+    (cerrar)="modalPedidoAbierto.set(false)"
+    (guardado)="alGuardarPedido()"
+  />
+
+  <app-despacho-modal
+    [abierto]="modalDespachoAbierto()"
+    [pedido]="pedidoDespachando()"
+    (cerrar)="modalDespachoAbierto.set(false)"
+    (registrado)="alRegistrarDespacho()"
+  />
+</div>

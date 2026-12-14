@@ -1,0 +1,29 @@
+@if (interactivo()) {
+  <button
+    type="button"
+    (click)="seleccionar.emit()"
+    [attr.aria-pressed]="activo()"
+    class="w-full text-left p-5 rounded-tarjeta border transition hover:border-marca-primario"
+    [class]="
+      activo()
+        ? 'border-marca-primario bg-marca-primarioSuave text-marca-primarioOscuro ring-2 ring-marca-primario/20'
+        : 'border-ui-borde bg-ui-tarjeta text-ui-texto'
+    "
+  >
+    <div class="text-4xl font-extrabold tabular-nums" [class]="claseValor()">{{ valor() }}</div>
+    <div class="text-sm font-semibold mt-1 opacity-85">{{ etiqueta() }}</div>
+    @if (subtitulo()) {
+      <div class="text-xs text-ui-textoSuave mt-1">{{ subtitulo() }}</div>
+    }
+  </button>
+} @else {
+  <div class="bg-ui-tarjeta border border-ui-borde rounded-tarjeta p-5">
+    <div class="text-xs font-bold uppercase tracking-wider text-ui-textoSuave">{{ etiqueta() }}</div>
+    <div class="text-3xl font-extrabold tabular-nums mt-1 truncate" [class]="claseValor()">
+      {{ valor() }}
+    </div>
+    @if (subtitulo()) {
+      <div class="text-xs text-ui-textoSuave mt-1">{{ subtitulo() }}</div>
+    }
+  </div>
+}
