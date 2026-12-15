@@ -14,15 +14,10 @@ export class TvController {
 
   @Get('tablero')
   async tablero() {
-    const pedidos = await this.pedidosService.listar({ soloActivosOperativos: true });
+    const vista = await this.pedidosService.obtenerVistaPlanta();
     return {
-      actualizadoEn: new Date().toISOString(),
-      resumen: {
-        abiertos: pedidos.length,
-        atencion: pedidos.filter((p) => p.resumen.requiereAtencion).length,
-        listos: pedidos.filter((p) => p.resumen.totalPendienteFabricar === 0).length,
-      },
-      pedidos,
+      ...vista,
+      pedidos: vista.pedidoActual ? [vista.pedidoActual] : [],
     };
   }
 

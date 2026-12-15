@@ -103,3 +103,9 @@ export class ActualizarPedidoDto {
   @Type(() => PedidoItemInputDto)
   items?: PedidoItemInputDto[];
 }
+
+export class ActualizarColaPlantaDto {
+  @IsArray({ message: 'La cola debe ser una lista de pedidos.' })
+  @IsUUID('4', { each: true, message: 'Cada elemento de la cola debe ser un UUID válido.' })
+  pedidoIds!: string[];
+}

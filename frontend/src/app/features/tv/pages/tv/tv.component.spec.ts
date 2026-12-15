@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { EMPTY } from 'rxjs';
 import { ApiService } from '../../../../core/services/api.service';
 import { RelojService } from '../../../../core/services/reloj.service';
@@ -12,6 +12,7 @@ describe('TvComponent', () => {
     await TestBed.configureTestingModule({
       imports: [TvComponent],
       providers: [
+        provideRouter([]),
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { queryParamMap: convertToParamMap({}) } },

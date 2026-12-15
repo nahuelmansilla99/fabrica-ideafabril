@@ -5,6 +5,7 @@ export type TipoEventoSistema =
   | 'pedido_creado'
   | 'pedido_actualizado'
   | 'pedido_eliminado'
+  | 'cola_planta_actualizada'
   | 'avance_registrado'
   | 'avance_actualizado'
   | 'despacho_registrado'

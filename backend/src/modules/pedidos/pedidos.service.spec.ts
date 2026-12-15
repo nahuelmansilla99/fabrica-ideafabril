@@ -159,7 +159,163 @@ describe('PedidosService (alertas, objetivos diarios y recálculo de despachos)'
     expect(updateSpy).toHaveBeenCalledWith(
       Pedido,
       { id: 'ped-1' },
-      { estadoId: 'est-despachado' },
+      { estadoId: 'est-despachado', ordenPlanta: null },
     );
+  });
+
+  it('resuelve la vista de planta respetando el orden manual y saltando pedidos terminados', () => {
+    const crearResumen = (
+      id: string,
+      codigo: string,
+      ordenPlanta: number | null,
+      pendiente: number,
+      fechaEntrega: string,
+    ) => ({
+      id,
+      codigo,
+      cliente: { id: 'c1', nombre: `Cliente ${codigo}` },
+      estado: { id: 'e1', nombre: 'ABIERTO' },
+      creadoPor: { id: 'u1', nombre: 'Admin' },
+      fechaInicio: '2026-12-01',
+      fechaEntrega,
+      metaTipo: null,
+      metaFecha: null,
+      ordenPlanta,
+      observaciones: null,
+      activo: true,
+      creadoEn: '2026-12-01T10:00:00.000Z',
+      actualizadoEn: '2026-12-01T10:00:00.000Z',
+      items: [],
+      resumen: {
+        totalPedido: 100,
+        totalFabricado: 100 - pendiente,
+        totalFabricadoHoy: 0,
+        totalDespachado: 0,
+        totalListoEnPlanta: 100 - pendiente,
+        totalPendienteFabricar: pendiente,
+        porcentajeFabricado: 100 - pendiente,
+        porcentajeDespachado: 0,
+        diasRestantes: 3,
+        ultimoAvanceEn: null,
+        objetivoHoy: null,
+        alerta: pendiente === 0 ? ('LISTO_PARA_DESPACHAR' as const) : ('EN_PRODUCCION' as const),
+        etiquetaAlerta: pendiente === 0 ? 'Listo para despachar' : 'En producción',
+        motivoAlerta: null,
+        requiereAtencion: false,
+      },
+    });
+
+    // El #1 ya terminó producción (pendiente 0), debe pasar automáticamente al #2
+    const vista = service.resolverVistaPlanta([
+      crearResumen('p-urgente', 'IF-0001', null, 80, '2026-12-10'),
+      crearResumen('p-uno', 'IF-0002', 1, 0, '2026-12-20'),
+      crearResumen('p-dos', 'IF-0003', 2, 50, '2026-12-22'),
+      crearResumen('p-tres', 'IF-0004', 3, 30, '2026-12-25'),
+    ]);
+
+    expect(vista.origenSeleccion).toBe('COLA_MANUAL');
+    expect(vista.pedidoActual?.id).toBe('p-dos');
+    expect(vista.siguientes.map((p) => p.id)).toEqual(['p-tres']);
+    expect(vista.resumen.enCola).toBe(2);
+  });
+
+  it('usa el pedido más urgente como respaldo cuando no hay cola manual configurada', () => {
+    const crearResumen = (id: string, codigo: string, fechaEntrega: string) => ({
+      id,
+      codigo,
+      cliente: { id: 'c1', nombre: `Cliente ${codigo}` },
+      estado: { id: 'e1', nombre: 'ABIERTO' },
+      creadoPor: { id: 'u1', nombre: 'Admin' },
+      fechaInicio: '2026-12-01',
+      fechaEntrega,
+      metaTipo: null,
+      metaFecha: null,
+      ordenPlanta: null,
+      observaciones: null,
+      activo: true,
+      creadoEn: '2026-12-01T10:00:00.000Z',
+      actualizadoEn: '2026-12-01T10:00:00.000Z',
+      items: [],
+      resumen: {
+        totalPedido: 100,
+        totalFabricado: 20,
+        totalFabricadoHoy: 0,
+        totalDespachado: 0,
+        totalListoEnPlanta: 20,
+        totalPendienteFabricar: 80,
+        porcentajeFabricado: 20,
+        porcentajeDespachado: 0,
+        diasRestantes: 1,
+        ultimoAvanceEn: null,
+        objetivoHoy: null,
+        alerta: 'EN_RIESGO' as const,
+        etiquetaAlerta: 'En riesgo',
+        motivoAlerta: 'Faltan unidades',
+        requiereAtencion: true,
+      },
+    });
+
+    const vista = service.resolverVistaPlanta([
+      crearResumen('p-mas-urgente', 'IF-0010', '2026-12-16'),
+      crearResumen('p-despues', 'IF-0011', '2026-12-20'),
+    ]);
+
+    expect(vista.origenSeleccion).toBe('RESPALDO_URGENTE');
+    expect(vista.pedidoActual?.id).toBe('p-mas-urgente');
+    expect(vista.siguientes).toHaveLength(0);
+    expect(vista.resumen.enCola).toBe(0);
+  });
+
+  it('no infla el porcentaje total del pedido al 100% si un ítem tiene excedente y otro sigue incompleto', async () => {
+    const hoy = new Date();
+    const en5Dias = new Date(hoy.getTime() + 5 * 86_400_000).toISOString().slice(0, 10);
+    const hace1Dia = new Date(hoy.getTime() - 86_400_000).toISOString().slice(0, 10);
+
+    mockQueryBuilder.getMany.mockResolvedValue([
+      {
+        id: '11111111-1111-4111-8111-111111111199',
+        codigo: 'IF-0099',
+        cliente: { id: 'c1', nombre: 'EDEMSA' },
+        estado: { id: 'e1', nombre: 'ABIERTO' },
+        creadoPor: { id: 'u1', nombre: 'Admin' },
+        fechaInicio: hace1Dia,
+        fechaEntrega: en5Dias,
+        metaTipo: null,
+        metaFecha: null,
+        ordenPlanta: null,
+        observaciones: null,
+        activo: true,
+        creadoEn: hoy,
+        actualizadoEn: hoy,
+        items: [
+          {
+            id: 'i1',
+            productoId: 'pr1',
+            producto: { nombre: 'Tapa A', unidadesPorBulto: 44 },
+            cantidadPedida: 100,
+            metaCantidad: null,
+            activo: true,
+            avances: [{ cantidad: 500, activo: true, creadoEn: hoy }],
+            despachos: [],
+          },
+          {
+            id: 'i2',
+            productoId: 'pr2',
+            producto: { nombre: 'Tapa B', unidadesPorBulto: 15 },
+            cantidadPedida: 300,
+            metaCantidad: null,
+            activo: true,
+            avances: [{ cantidad: 30, activo: true, creadoEn: hoy }],
+            despachos: [],
+          },
+        ],
+      },
+    ]);
+
+    const [pedido] = await service.listar();
+    // Solo computa 100 del ítem 1 + 30 del ítem 2 = 130 / 400 = 33%
+    expect(pedido.resumen.totalFabricado).toBe(130);
+    expect(pedido.resumen.totalPendienteFabricar).toBe(270);
+    expect(pedido.resumen.porcentajeFabricado).toBe(33);
   });
 });

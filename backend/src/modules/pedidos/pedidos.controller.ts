@@ -7,6 +7,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -17,7 +18,7 @@ import { EstacionPlantaGuard } from '../../common/guards/estacion-planta.guard';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import type { UsuarioSesion } from '../../common/interfaces/usuario-sesion.interface';
-import { ActualizarPedidoDto, CrearPedidoDto } from './dto/pedido.dto';
+import { ActualizarColaPlantaDto, ActualizarPedidoDto, CrearPedidoDto } from './dto/pedido.dto';
 import { PedidosService } from './pedidos.service';
 
 @Controller('pedidos')
@@ -28,6 +29,33 @@ export class PedidosController {
   @UseGuards(EstacionPlantaGuard)
   listarParaPlanta() {
     return this.pedidosService.listar({ soloActivosOperativos: true });
+  }
+
+  @Get('planta/actual')
+  @UseGuards(EstacionPlantaGuard)
+  obtenerVistaPlanta() {
+    return this.pedidosService.obtenerVistaPlanta();
+  }
+
+  @Get('cola-planta')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Permisos(PERMISOS.VER_TABLERO, PERMISOS.GESTIONAR_PEDIDOS)
+  obtenerColaPlanta() {
+    return this.pedidosService.obtenerVistaPlanta();
+  }
+
+  @Put('cola-planta')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Permisos(PERMISOS.GESTIONAR_PEDIDOS)
+  actualizarColaPlanta(@Body() dto: ActualizarColaPlantaDto) {
+    return this.pedidosService.actualizarColaPlanta(dto.pedidoIds);
+  }
+
+  @Patch(':id/mostrar-en-planta')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Permisos(PERMISOS.GESTIONAR_PEDIDOS)
+  mostrarEnPlanta(@Param('id', ParseUUIDPipe) id: string) {
+    return this.pedidosService.mostrarEnPlanta(id);
   }
 
   @Get()

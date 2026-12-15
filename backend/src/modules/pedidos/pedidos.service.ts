@@ -60,6 +60,8 @@ export interface PedidoItemResumen {
   objetivoHoy: ObjetivoHoyItemDto | null;
 }
 
+export type OrigenSeleccionPlanta = 'COLA_MANUAL' | 'RESPALDO_URGENTE';
+
 export interface PedidoResumenDto {
   id: string;
   codigo: string;
@@ -70,6 +72,7 @@ export interface PedidoResumenDto {
   fechaEntrega: string;
   metaTipo: TipoMetaPedido | null;
   metaFecha: string | null;
+  ordenPlanta: number | null;
   observaciones: string | null;
   activo: boolean;
   creadoEn: string;
@@ -91,6 +94,20 @@ export interface PedidoResumenDto {
     etiquetaAlerta: string;
     motivoAlerta: string | null;
     requiereAtencion: boolean;
+  };
+}
+
+export interface VistaPlantaDto {
+  actualizadoEn: string;
+  origenSeleccion: OrigenSeleccionPlanta | null;
+  pedidoActual: PedidoResumenDto | null;
+  siguientes: PedidoResumenDto[];
+  colaManual: PedidoResumenDto[];
+  resumen: {
+    abiertos: number;
+    atencion: number;
+    listos: number;
+    enCola: number;
   };
 }
 
@@ -152,6 +169,160 @@ export class PedidosService {
         (a, b) =>
           this.pesoOrden(a) - this.pesoOrden(b) || a.fechaEntrega.localeCompare(b.fechaEntrega),
       );
+  }
+
+  async obtenerVistaPlanta(): Promise<VistaPlantaDto> {
+    const operativos = await this.listar({ soloActivosOperativos: true });
+    return this.resolverVistaPlanta(operativos);
+  }
+
+  resolverVistaPlanta(operativos: PedidoResumenDto[]): VistaPlantaDto {
+    const colaManual = operativos
+      .filter((p) => p.ordenPlanta !== null)
+      .sort(
+        (a, b) =>
+          (a.ordenPlanta ?? Number.MAX_SAFE_INTEGER) -
+            (b.ordenPlanta ?? Number.MAX_SAFE_INTEGER) ||
+          a.fechaEntrega.localeCompare(b.fechaEntrega),
+      );
+
+    const pendientes = operativos.filter((p) => p.resumen.totalPendienteFabricar > 0);
+    const colaPendientes = colaManual.filter((p) => p.resumen.totalPendienteFabricar > 0);
+
+    let pedidoActual: PedidoResumenDto | null = null;
+    let origenSeleccion: OrigenSeleccionPlanta | null = null;
+    let siguientes: PedidoResumenDto[] = [];
+
+    if (colaPendientes.length > 0) {
+      pedidoActual = colaPendientes[0];
+      origenSeleccion = 'COLA_MANUAL';
+      siguientes = colaPendientes.slice(1);
+    } else if (pendientes.length > 0) {
+      pedidoActual = pendientes[0];
+      origenSeleccion = 'RESPALDO_URGENTE';
+      siguientes = [];
+    } else if (colaManual.length > 0) {
+      pedidoActual = colaManual[0];
+      origenSeleccion = 'COLA_MANUAL';
+      siguientes = colaManual.slice(1);
+    } else if (operativos.length > 0) {
+      pedidoActual = operativos[0];
+      origenSeleccion = 'RESPALDO_URGENTE';
+      siguientes = [];
+    }
+
+    return {
+      actualizadoEn: new Date().toISOString(),
+      origenSeleccion,
+      pedidoActual,
+      siguientes,
+      colaManual,
+      resumen: {
+        abiertos: operativos.length,
+        atencion: operativos.filter((p) => p.resumen.requiereAtencion).length,
+        listos: operativos.filter((p) => p.resumen.totalPendienteFabricar === 0).length,
+        enCola: colaPendientes.length,
+      },
+    };
+  }
+
+  async mostrarEnPlanta(id: string): Promise<VistaPlantaDto> {
+    await this.dataSource.transaction(async (manager) => {
+      const objetivo = await manager.findOne(Pedido, {
+        where: { id, activo: true },
+        relations: { estado: true },
+      });
+      if (!objetivo) {
+        throw new NotFoundException('Pedido no encontrado o inactivo.');
+      }
+      if (
+        objetivo.estado?.nombre === ESTADOS_BASE.DESPACHADO ||
+        objetivo.estado?.nombre === ESTADOS_BASE.CANCELADO
+      ) {
+        throw new BadRequestException(
+          'No podés mostrar en planta un pedido despachado o cancelado.',
+        );
+      }
+
+      const enColaActual = await manager
+        .createQueryBuilder(Pedido, 'pedido')
+        .innerJoinAndSelect('pedido.estado', 'estado')
+        .where('pedido.ordenPlanta IS NOT NULL')
+        .orderBy('pedido.ordenPlanta', 'ASC')
+        .getMany();
+
+      const restantes: string[] = [];
+      const limpiarIds: string[] = [];
+      for (const p of enColaActual) {
+        if (p.id === objetivo.id) continue;
+        const cerrado =
+          !p.activo ||
+          p.estado?.nombre === ESTADOS_BASE.DESPACHADO ||
+          p.estado?.nombre === ESTADOS_BASE.CANCELADO;
+        if (cerrado) {
+          limpiarIds.push(p.id);
+        } else {
+          restantes.push(p.id);
+        }
+      }
+
+      if (limpiarIds.length > 0) {
+        await manager.update(Pedido, { id: In(limpiarIds) }, { ordenPlanta: null });
+      }
+
+      const nuevoOrden = [objetivo.id, ...restantes];
+      for (let idx = 0; idx < nuevoOrden.length; idx++) {
+        await manager.update(Pedido, { id: nuevoOrden[idx] }, { ordenPlanta: idx + 1 });
+      }
+    });
+
+    this.eventosService.emitir('cola_planta_actualizada', id);
+    return this.obtenerVistaPlanta();
+  }
+
+  async actualizarColaPlanta(pedidoIds: string[]): Promise<VistaPlantaDto> {
+    const unicos = new Set(pedidoIds);
+    if (unicos.size !== pedidoIds.length) {
+      throw new BadRequestException('La cola de planta no puede contener pedidos repetidos.');
+    }
+
+    await this.dataSource.transaction(async (manager) => {
+      if (pedidoIds.length > 0) {
+        const encontrados = await manager.find(Pedido, {
+          where: { id: In(pedidoIds), activo: true },
+          relations: { estado: true },
+        });
+        if (encontrados.length !== pedidoIds.length) {
+          throw new BadRequestException(
+            'Alguno de los pedidos seleccionados no existe o está inactivo.',
+          );
+        }
+        const cerrado = encontrados.find(
+          (p) =>
+            p.estado?.nombre === ESTADOS_BASE.DESPACHADO ||
+            p.estado?.nombre === ESTADOS_BASE.CANCELADO,
+        );
+        if (cerrado) {
+          throw new BadRequestException(
+            `El pedido ${cerrado.codigo} está ${cerrado.estado.nombre} y no puede agregarse a la cola de planta.`,
+          );
+        }
+      }
+
+      await manager
+        .createQueryBuilder()
+        .update(Pedido)
+        .set({ ordenPlanta: null })
+        .where('orden_planta IS NOT NULL')
+        .execute();
+
+      for (let idx = 0; idx < pedidoIds.length; idx++) {
+        await manager.update(Pedido, { id: pedidoIds[idx] }, { ordenPlanta: idx + 1 });
+      }
+    });
+
+    this.eventosService.emitir('cola_planta_actualizada');
+    return this.obtenerVistaPlanta();
   }
 
   async obtenerDetalle(id: string) {
@@ -331,6 +502,12 @@ export class PedidosService {
           throw new BadRequestException('El estado seleccionado no existe o está inactivo.');
         }
         pedido.estadoId = estado.id;
+        if (
+          estado.nombre === ESTADOS_BASE.DESPACHADO ||
+          estado.nombre === ESTADOS_BASE.CANCELADO
+        ) {
+          pedido.ordenPlanta = null;
+        }
       }
 
       pedido.fechaInicio = fechaInicio;
@@ -352,6 +529,9 @@ export class PedidosService {
       }
       if (dto.activo !== undefined) {
         pedido.activo = dto.activo;
+        if (!dto.activo) {
+          pedido.ordenPlanta = null;
+        }
       }
 
       await manager.save(Pedido, pedido);
@@ -422,6 +602,7 @@ export class PedidosService {
       throw new NotFoundException('Pedido no encontrado.');
     }
     pedido.activo = false;
+    pedido.ordenPlanta = null;
     await this.pedidoRepo.save(pedido);
     this.eventosService.emitir('pedido_eliminado', id);
     return { id: pedido.id, activo: false };
@@ -467,7 +648,11 @@ export class PedidosService {
       if (estadoNuevo) {
         // IMPORTANTE: usar update() explícito para evitar que la relación cargada pedido.estado
         // sobreescriba estado_id con el valor anterior en TypeORM.
-        await manager.update(Pedido, { id: pedido.id }, { estadoId: estadoNuevo.id });
+        const cambios: Partial<Pedido> = { estadoId: estadoNuevo.id };
+        if (nombreObjetivo === ESTADOS_BASE.DESPACHADO) {
+          cambios.ordenPlanta = null;
+        }
+        await manager.update(Pedido, { id: pedido.id }, cambios);
       }
     }
   }
@@ -559,11 +744,19 @@ export class PedidosService {
     });
 
     const totalPedido = items.reduce((acc, i) => acc + i.cantidadPedida, 0);
-    const totalFabricado = items.reduce((acc, i) => acc + i.fabricado, 0);
+    const totalFabricado = items.reduce((acc, i) => acc + Math.min(i.fabricado, i.cantidadPedida), 0);
     const totalFabricadoHoy = items.reduce((acc, i) => acc + i.fabricadoHoy, 0);
     const totalDespachado = items.reduce((acc, i) => acc + i.despachado, 0);
     const totalListoEnPlanta = items.reduce((acc, i) => acc + i.listoEnPlanta, 0);
     const totalPendienteFabricar = items.reduce((acc, i) => acc + i.pendienteFabricar, 0);
+    const porcentajeFabricadoBruto = Math.min(
+      100,
+      Math.round((totalFabricado / Math.max(1, totalPedido)) * 100),
+    );
+    const porcentajeFabricadoTotal =
+      totalPendienteFabricar > 0
+        ? Math.min(99, porcentajeFabricadoBruto)
+        : porcentajeFabricadoBruto;
 
     const itemsConObjetivo = items.filter((i) => i.objetivoHoy !== null);
     let objetivoHoyResumen: ObjetivoHoyItemDto | null = null;
@@ -619,6 +812,7 @@ export class PedidosService {
       fechaEntrega: pedido.fechaEntrega,
       metaTipo,
       metaFecha,
+      ordenPlanta: pedido.ordenPlanta ?? null,
       observaciones: pedido.observaciones,
       activo: pedido.activo,
       creadoEn: pedido.creadoEn.toISOString(),
@@ -631,10 +825,7 @@ export class PedidosService {
         totalDespachado,
         totalListoEnPlanta,
         totalPendienteFabricar,
-        porcentajeFabricado: Math.min(
-          100,
-          Math.round((totalFabricado / Math.max(1, totalPedido)) * 100),
-        ),
+        porcentajeFabricado: porcentajeFabricadoTotal,
         porcentajeDespachado: Math.min(
           100,
           Math.round((totalDespachado / Math.max(1, totalPedido)) * 100),

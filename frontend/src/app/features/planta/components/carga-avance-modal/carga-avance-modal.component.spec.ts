@@ -20,13 +20,39 @@ describe('CargaAvanceModalComponent', () => {
     }).compileComponents();
   });
 
-  it('suma correctamente los atajos de bultos sobre el formulario reactivo', () => {
+  it('suma correctamente los atajos de bultos y limita al pendiente del ítem', () => {
     const fixture = TestBed.createComponent(CargaAvanceModalComponent);
-    const comp = fixture.componentInstance;
+    fixture.componentRef.setInput('item', {
+      id: 'item-1',
+      productoId: 'prod-1',
+      productoNombre: 'Tapa A',
+      unidadesPorBulto: 44,
+      cantidadPedida: 100,
+      metaCantidad: null,
+      fabricado: 40,
+      fabricadoHoy: 0,
+      despachado: 0,
+      listoEnPlanta: 40,
+      pendienteFabricar: 60,
+      porcentajeFabricado: 40,
+      porcentajeDespachado: 0,
+      ultimoAvanceEn: null,
+      objetivoHoy: null,
+    });
+    fixture.detectChanges();
 
+    const comp = fixture.componentInstance;
     comp.sumarCantidad(50);
-    comp.sumarCantidad(8);
-    expect(comp.formCantidad.controls.cantidad.value).toBe(58);
+    expect(comp.formCantidad.controls.cantidad.value).toBe(50);
     expect(comp.formCantidad.valid).toBe(true);
+
+    // No puede superar las 60 pendientes
+    comp.sumarCantidad(30);
+    expect(comp.formCantidad.controls.cantidad.value).toBe(60);
+
+    // Si se ingresa manualmente más del pendiente, el formulario es inválido
+    comp.formCantidad.controls.cantidad.setValue(61);
+    expect(comp.formCantidad.valid).toBe(false);
+    expect(comp.formCantidad.controls.cantidad.hasError('max')).toBe(true);
   });
 });

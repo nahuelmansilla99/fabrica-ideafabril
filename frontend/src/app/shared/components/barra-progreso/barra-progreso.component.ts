@@ -11,7 +11,7 @@ export class BarraProgresoComponent {
   readonly porcentajeFabricado = input.required<number>();
   readonly porcentajeDespachado = input<number | null>(null);
   readonly oscuro = input<boolean>(false);
-  readonly altura = input<'sm' | 'md' | 'lg'>('md');
+  readonly altura = input<'sm' | 'md' | 'lg' | 'xl'>('md');
 
   readonly claseAltura = computed(() => {
     switch (this.altura()) {
@@ -19,6 +19,8 @@ export class BarraProgresoComponent {
         return 'h-2';
       case 'lg':
         return 'h-3.5';
+      case 'xl':
+        return 'h-5';
       default:
         return 'h-2.5';
     }

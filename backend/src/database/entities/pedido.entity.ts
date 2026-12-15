@@ -54,6 +54,9 @@ export class Pedido {
   @Column({ name: 'meta_fecha', type: 'date', nullable: true })
   metaFecha!: string | null;
 
+  @Column({ name: 'orden_planta', type: 'int', nullable: true })
+  ordenPlanta!: number | null;
+
   @Column({ type: 'text', nullable: true })
   observaciones!: string | null;
 

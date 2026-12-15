@@ -1,15 +1,45 @@
 @if (pedido(); as p) {
-  <article class="bg-ui-tarjeta border border-ui-borde rounded-tarjeta p-6 shadow-sm flex flex-col gap-4">
+  <article
+    class="bg-ui-tarjeta border rounded-tarjeta p-6 shadow-sm flex flex-col gap-4 transition"
+    [class]="
+      enPlantaAhora()
+        ? 'border-marca-acento ring-2 ring-marca-acento/15'
+        : 'border-ui-borde'
+    "
+  >
+    <!-- Cabecera: datos del pedido y badges informativos (solo lectura) -->
     <div class="flex items-start justify-between gap-4">
       <div>
-        <div class="flex items-center gap-2.5 flex-wrap">
+        <div class="flex items-center gap-2 flex-wrap">
           <h2 class="text-xl font-extrabold text-marca-acento">{{ p.cliente.nombre }}</h2>
-          <span class="text-xs font-mono px-2 py-0.5 rounded bg-ui-fondo text-ui-textoSuave">{{ p.codigo }}</span>
+          <span class="text-xs font-mono px-2 py-0.5 rounded-full bg-ui-fondo text-ui-textoSuave">
+            {{ p.codigo }}
+          </span>
           <app-badge-plazo
             [diasRestantes]="p.resumen.diasRestantes"
             [despachado]="p.estado.nombre === 'DESPACHADO'"
           />
-          <span class="text-xs font-semibold px-2 py-0.5 rounded bg-ui-fondo text-ui-texto">{{ p.estado.nombre }}</span>
+          <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-ui-fondo text-ui-textoSuave">
+            {{ p.estado.nombre }}
+          </span>
+
+          @if (enPlantaAhora()) {
+            @if (origenPlanta() === 'COLA_MANUAL') {
+              <span class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-marca-acentoSuave text-marca-acento">
+                <span class="w-1.5 h-1.5 rounded-full bg-estado-exito animate-pulse"></span>
+                En Planta y TV · #1
+              </span>
+            } @else {
+              <span class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-estado-avisoSuave text-estado-aviso">
+                <span class="w-1.5 h-1.5 rounded-full bg-estado-aviso animate-pulse"></span>
+                En Planta y TV · Auto
+              </span>
+            }
+          } @else if (posicionCola() !== null) {
+            <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-marca-acentoSuave text-marca-acento">
+              Cola planta · #{{ posicionCola() }}
+            </span>
+          }
         </div>
         @if (p.resumen.motivoAlerta) {
           <p class="text-xs text-estado-aviso font-medium mt-1">{{ p.resumen.motivoAlerta }}</p>
@@ -60,7 +90,8 @@
       [despachado]="p.estado.nombre === 'DESPACHADO'"
     />
 
-    <div class="flex items-center justify-between pt-2 border-t border-ui-borde">
+    <!-- Pie de tarjeta: metadata + barra exclusiva de botones accionables -->
+    <div class="pt-3 border-t border-ui-borde flex flex-col gap-3">
       <div class="text-xs text-ui-textoSuave">
         @if (p.resumen.ultimoAvanceEn) {
           Último avance · {{ formatFechaHora(p.resumen.ultimoAvanceEn) }}
@@ -68,48 +99,78 @@
           Sin avances cargados aún
         }
       </div>
-      <div class="flex items-center gap-2">
-        @if (
-          p.estado.nombre !== 'DESPACHADO' &&
-          p.estado.nombre !== 'CANCELADO' &&
-          auth.tienePermiso('GESTIONAR_PEDIDOS')
-        ) {
-          <button
-            type="button"
-            (click)="definirObjetivo.emit(p)"
-            class="px-3.5 py-1.5 rounded-control bg-estado-avisoSuave border border-estado-aviso/35 text-estado-aviso hover:opacity-90 text-xs font-bold transition"
+
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <!-- Acciones secundarias (botones con contorno uniforme) -->
+        <div class="flex items-center gap-2 flex-wrap">
+          @if (
+            p.estado.nombre !== 'DESPACHADO' &&
+            p.estado.nombre !== 'CANCELADO' &&
+            p.resumen.totalPendienteFabricar > 0 &&
+            auth.tienePermiso('GESTIONAR_PEDIDOS') &&
+            !(enPlantaAhora() && origenPlanta() === 'COLA_MANUAL')
+          ) {
+            <button
+              type="button"
+              [disabled]="actualizandoPlanta()"
+              (click)="mostrarEnPlanta.emit(p)"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control border border-marca-primario bg-ui-tarjeta text-marca-primario hover:bg-marca-primario hover:text-white text-xs font-bold shadow-sm cursor-pointer active:scale-[0.98] disabled:opacity-50 transition"
+            >
+              <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <path fill-rule="evenodd" d="M2 4.25A2.25 2.25 0 0 1 4.25 2h11.5A2.25 2.25 0 0 1 18 4.25v8.5A2.25 2.25 0 0 1 15.75 15h-3.105a3.501 3.501 0 0 0 1.1 1.677A.75.75 0 0 1 13.26 18H6.74a.75.75 0 0 1-.484-1.323A3.501 3.501 0 0 0 7.355 15H4.25A2.25 2.25 0 0 1 2 12.75v-8.5Zm1.5 0a.75.75 0 0 1 .75-.75h11.5a.75.75 0 0 1 .75.75v7.5a.75.75 0 0 1-.75.75H4.25a.75.75 0 0 1-.75-.75v-7.5Z" clip-rule="evenodd" />
+              </svg>
+              Mostrar en planta
+            </button>
+          }
+
+          @if (
+            p.estado.nombre !== 'DESPACHADO' &&
+            p.estado.nombre !== 'CANCELADO' &&
+            auth.tienePermiso('GESTIONAR_PEDIDOS')
+          ) {
+            <button
+              type="button"
+              (click)="definirObjetivo.emit(p)"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control border border-ui-bordeFuerte bg-ui-tarjeta text-ui-texto hover:bg-ui-sutil hover:border-marca-acento text-xs font-semibold shadow-sm cursor-pointer active:scale-[0.98] transition"
+            >
+              Objetivo hoy
+            </button>
+          }
+
+          @if (auth.tienePermiso('GESTIONAR_PEDIDOS')) {
+            <button
+              type="button"
+              (click)="editar.emit(p)"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control border border-ui-bordeFuerte bg-ui-tarjeta text-ui-texto hover:bg-ui-sutil hover:border-marca-acento text-xs font-semibold shadow-sm cursor-pointer active:scale-[0.98] transition"
+            >
+              Editar
+            </button>
+          }
+        </div>
+
+        <!-- Acciones principales (botones sólidos elevados) -->
+        <div class="flex items-center gap-2 flex-wrap">
+          @if (
+            p.estado.nombre !== 'DESPACHADO' &&
+            p.estado.nombre !== 'CANCELADO' &&
+            auth.tienePermiso('REGISTRAR_DESPACHOS')
+          ) {
+            <button
+              type="button"
+              (click)="despachar.emit(p)"
+              class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-control bg-estado-info hover:opacity-90 text-white text-xs font-bold shadow-sm cursor-pointer active:scale-[0.98] transition"
+            >
+              Registrar despacho
+            </button>
+          }
+
+          <a
+            [routerLink]="['/pedidos', p.id]"
+            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-control bg-marca-acento hover:bg-marca-acentoHover text-white text-xs font-bold shadow-sm cursor-pointer active:scale-[0.98] transition"
           >
-            Objetivo hoy
-          </button>
-        }
-        @if (
-          p.estado.nombre !== 'DESPACHADO' &&
-          p.estado.nombre !== 'CANCELADO' &&
-          auth.tienePermiso('REGISTRAR_DESPACHOS')
-        ) {
-          <button
-            type="button"
-            (click)="despachar.emit(p)"
-            class="px-3.5 py-1.5 rounded-control bg-estado-info hover:opacity-90 text-white text-xs font-bold transition"
-          >
-            Registrar despacho
-          </button>
-        }
-        @if (auth.tienePermiso('GESTIONAR_PEDIDOS')) {
-          <button
-            type="button"
-            (click)="editar.emit(p)"
-            class="px-3.5 py-1.5 rounded-control border border-ui-bordeFuerte bg-ui-tarjeta hover:bg-ui-sutil text-marca-acento text-xs font-semibold"
-          >
-            Editar
-          </button>
-        }
-        <a
-          [routerLink]="['/pedidos', p.id]"
-          class="px-3.5 py-1.5 rounded-control bg-marca-acento hover:bg-marca-acentoHover text-white text-xs font-semibold"
-        >
-          Detalle / Historial
-        </a>
+            Detalle / Historial
+          </a>
+        </div>
       </div>
     </div>
   </article>

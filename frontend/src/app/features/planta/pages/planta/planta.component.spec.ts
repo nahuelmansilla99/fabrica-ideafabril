@@ -17,7 +17,14 @@ describe('PlantaComponent', () => {
         {
           provide: ApiService,
           useValue: {
-            listarPedidosPlanta: jest.fn().mockResolvedValue([]),
+            obtenerVistaPlanta: jest.fn().mockResolvedValue({
+              actualizadoEn: '2026-12-15T10:00:00.000Z',
+              origenSeleccion: null,
+              pedidoActual: null,
+              siguientes: [],
+              colaManual: [],
+              resumen: { abiertos: 0, atencion: 0, listos: 0, enCola: 0 },
+            }),
             listarUsuariosPlanta: jest.fn().mockResolvedValue([]),
           },
         },
@@ -32,7 +39,7 @@ describe('PlantaComponent', () => {
         },
         {
           provide: RelojService,
-          useValue: { hora: signal('09:00:00'), fecha: signal('domingo') },
+          useValue: { horaCorta: signal('09:00'), fecha: signal('domingo') },
         },
       ],
     }).compileComponents();

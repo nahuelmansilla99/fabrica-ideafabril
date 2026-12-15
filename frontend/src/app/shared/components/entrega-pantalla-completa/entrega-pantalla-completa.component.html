@@ -1,0 +1,327 @@
+<div class="min-h-screen lg:h-screen w-full bg-ui-fondo text-ui-texto flex flex-col lg:overflow-hidden">
+  <!-- Header minimalista de marca -->
+  <header class="bg-marca-primario text-white px-6 lg:px-8 py-3 flex items-center justify-between gap-4 shadow-sm shrink-0">
+    <div class="flex items-center gap-4 min-w-0">
+      <div class="font-black tracking-[0.14em] text-xl lg:text-2xl leading-none truncate">
+        {{ tituloHeader() }}
+      </div>
+
+      @if (mostrarVolverOficina()) {
+        <a
+          routerLink="/"
+          class="shrink-0 px-3 py-1.5 rounded-control bg-white/15 hover:bg-white/25 text-xs lg:text-sm font-semibold transition"
+        >
+          ← Volver a Oficina
+        </a>
+      }
+    </div>
+
+    <div class="flex items-center gap-4 shrink-0">
+      <div class="text-right">
+        <div class="text-2xl lg:text-3xl font-black tabular-nums leading-none">{{ hora() }}</div>
+        <div class="text-xs text-white/85 capitalize mt-0.5">{{ fecha() }}</div>
+      </div>
+
+      @if (mostrarCerrarEstacion()) {
+        <button
+          type="button"
+          (click)="cerrarEstacion.emit()"
+          class="px-3 py-1.5 rounded-control bg-white/15 hover:bg-white/25 text-xs font-semibold transition"
+        >
+          Cerrar estación
+        </button>
+      }
+    </div>
+  </header>
+
+  <!-- Cuerpo a pantalla completa -->
+  <main class="flex-1 min-h-0 flex flex-col p-4 lg:p-6 gap-4">
+    @if (mensajeOk()) {
+      <div class="shrink-0">
+        <app-alerta-banner
+          tipo="exito"
+          [mensaje]="mensajeOk()"
+          [cerrable]="true"
+          (cerrar)="cerrarMensajeOk.emit()"
+        />
+      </div>
+    }
+
+    @if (error()) {
+      <div class="flex-1 flex items-center justify-center">
+        <div class="max-w-xl w-full p-8 rounded-tarjeta bg-estado-peligroSuave border border-estado-peligro text-center space-y-2">
+          <h1 class="text-2xl font-extrabold text-estado-peligro">{{ tituloError() }}</h1>
+          <p class="text-ui-texto font-medium">{{ error() }}</p>
+        </div>
+      </div>
+    } @else if (cargando() && !vista()) {
+      <div class="flex-1 flex items-center justify-center">
+        <div class="bg-ui-tarjeta border border-ui-borde rounded-tarjeta px-12 py-10 text-center text-lg text-ui-textoSuave font-medium shadow-sm">
+          Cargando entrega activa...
+        </div>
+      </div>
+    } @else if (!pedidoActual()) {
+      <div class="flex-1 flex items-center justify-center">
+        <div class="bg-ui-tarjeta border border-ui-borde rounded-tarjeta px-12 py-14 text-center space-y-2 max-w-2xl w-full shadow-sm">
+          <div class="text-2xl lg:text-3xl font-extrabold text-marca-acento">
+            No hay pedidos abiertos en este momento
+          </div>
+          <p class="text-sm lg:text-base text-ui-textoSuave">
+            Cuando se cargue o seleccione una entrega desde el Tablero aparecerá aquí automáticamente.
+          </p>
+        </div>
+      </div>
+    } @else {
+      @if (pedidoActual(); as pedido) {
+        <article class="flex-1 min-h-0 bg-ui-tarjeta border border-ui-borde rounded-tarjeta shadow-sm flex flex-col overflow-hidden">
+          <!-- Cabecera limpia: Cliente · Plazo destacado · Resumen total -->
+          <div class="px-6 lg:px-10 py-5 bg-ui-sutil border-b border-ui-borde flex flex-col lg:flex-row lg:items-center justify-between gap-4 shrink-0">
+            <div class="min-w-0">
+              <div class="flex items-baseline gap-3 flex-wrap">
+                <h1 class="text-4xl lg:text-5xl font-black text-marca-acento tracking-tight leading-none truncate">
+                  {{ pedido.cliente.nombre }}
+                </h1>
+                <span class="text-sm font-mono font-semibold text-ui-textoSuave">
+                  {{ pedido.codigo }}
+                </span>
+              </div>
+
+              @if (pedido.observaciones) {
+                <p class="text-sm lg:text-base text-ui-textoSuave font-medium mt-1.5 truncate">
+                  {{ pedido.observaciones }}
+                </p>
+              }
+            </div>
+
+            <div class="flex items-center gap-6 lg:gap-8 flex-wrap shrink-0">
+              @if (plazoHero(); as plazo) {
+                <div
+                  class="px-5 py-2.5 rounded-control flex items-baseline gap-3"
+                  [class]="plazo.clase"
+                >
+                  <span class="text-xl lg:text-2xl font-black tracking-tight leading-none">
+                    {{ plazo.texto }}
+                  </span>
+                  <span class="text-sm lg:text-base font-semibold capitalize" [class]="plazo.claseFecha">
+                    · {{ formatFecha(pedido.fechaEntrega) }}
+                  </span>
+                </div>
+              }
+
+              <div class="flex items-baseline gap-3 pl-6 border-l border-ui-borde tabular-nums">
+                <span class="text-3xl lg:text-4xl font-black text-marca-acento leading-none">
+                  {{ pedido.resumen.porcentajeFabricado }}%
+                </span>
+                <span class="text-sm lg:text-base font-semibold text-ui-textoSuave">
+                  {{ formatNum(pedido.resumen.totalFabricado) }} / {{ formatNum(pedido.resumen.totalPedido) }}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Lista de productos apilados, limpios y sin cajas sobrecargadas -->
+          <div class="flex-1 min-h-0 overflow-y-auto flex flex-col divide-y divide-ui-borde">
+            @for (item of itemsOrdenados(); track item.id) {
+              @let bultos = calcularBultos(item);
+              <section
+                class="flex-1 min-h-[165px] px-6 lg:px-10 py-5 lg:py-6 flex flex-col justify-center gap-4 even:bg-ui-sutil/40"
+                [class.opacity-75]="item.pendienteFabricar === 0"
+              >
+                <!-- Fila principal: Nombre · Métricas limpias (3 o 4 columnas) · Botón -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+                  <!-- Producto -->
+                  <div class="min-w-0 space-y-1.5" [class]="claseColumnaProducto()">
+                    <h2 [class]="claseTituloProducto()">
+                      {{ item.productoNombre }}
+                    </h2>
+
+                    @if (item.unidadesPorBulto) {
+                      <div class="text-sm text-ui-textoSuave font-medium tabular-nums">
+                        {{ formatNum(item.unidadesPorBulto) }} u. por bulto
+                        @if (item.fabricadoHoy > 0) {
+                          <span class="mx-2 text-ui-bordeFuerte">·</span>
+                          <span class="text-estado-exito font-bold">
+                            Hoy +{{ formatNum(item.fabricadoHoy) }}
+                          </span>
+                        }
+                      </div>
+                    } @else if (item.fabricadoHoy > 0) {
+                      <div class="text-sm text-estado-exito font-bold tabular-nums">
+                        Hoy +{{ formatNum(item.fabricadoHoy) }}
+                      </div>
+                    }
+                  </div>
+
+                  <!-- Métricas limpias sin recuadros pesados -->
+                  <div
+                    class="grid gap-4 lg:gap-0 items-start"
+                    [class]="claseGrillaMetricas(bultos !== null, item.objetivoHoy !== null)"
+                  >
+                    <!-- Columna 1: Fabricado / Pedido -->
+                    <div class="lg:px-4">
+                      <div class="text-xs font-bold uppercase tracking-wider text-ui-textoSuave mb-1">
+                        Fabricado
+                      </div>
+                      <div class="flex items-baseline gap-1.5 flex-wrap">
+                        <span [class]="claseValorMetrica()" class="text-marca-acento">
+                          {{ formatNum(item.fabricado) }}
+                        </span>
+                        <span class="text-base lg:text-xl font-semibold tabular-nums text-ui-textoSuave">
+                          / {{ formatNum(item.cantidadPedida) }}
+                        </span>
+                      </div>
+                    </div>
+
+                    <!-- Columna 2: Faltan -->
+                    <div class="lg:px-4 lg:border-l lg:border-ui-borde">
+                      <div class="text-xs font-bold uppercase tracking-wider text-ui-textoSuave mb-1">
+                        Faltan
+                      </div>
+                      @if (item.pendienteFabricar > 0) {
+                        <div [class]="claseValorMetrica()" class="text-marca-primario">
+                          {{ formatNum(item.pendienteFabricar) }}
+                        </div>
+                      } @else {
+                        <div class="text-xl lg:text-3xl font-extrabold text-estado-exito leading-none">
+                          ✓ Completo
+                        </div>
+                      }
+                    </div>
+
+                    <!-- Columna 3: Bultos -->
+                    @if (bultos) {
+                      <div class="lg:px-4 lg:border-l lg:border-ui-borde">
+                        <div class="text-xs font-bold uppercase tracking-wider text-ui-textoSuave mb-1">
+                          {{ bultos.etiqueta }}
+                        </div>
+                        <div class="flex items-baseline gap-1.5 flex-wrap tabular-nums">
+                          @if (bultos.completos > 0) {
+                            <span [class]="claseValorMetrica()" class="text-marca-acento">
+                              {{ formatNum(bultos.completos) }}
+                            </span>
+                            <span class="text-sm lg:text-base font-bold text-ui-textoSuave">
+                              {{ bultos.completos === 1 ? 'bulto' : 'bultos' }}
+                              @if (bultos.sueltas > 0) {
+                                + {{ formatNum(bultos.sueltas) }} u.
+                              }
+                            </span>
+                          } @else {
+                            <span [class]="claseValorMetrica()" class="text-marca-acento">
+                              {{ formatNum(bultos.sueltas) }}
+                            </span>
+                            <span class="text-sm lg:text-base font-bold text-ui-textoSuave">u.</span>
+                          }
+                        </div>
+                      </div>
+                    }
+
+                    <!-- Columna 4: Objetivo de hoy (en unidades y en bultos) -->
+                    @if (item.objetivoHoy; as obj) {
+                      @let bultosObjTotal = formatearBultosCantidad(obj.cantidadObjetivo, item.unidadesPorBulto);
+                      @let bultosObjFaltante = formatearBultosCantidad(obj.faltanteHoy, item.unidadesPorBulto);
+                      <div class="lg:px-4 lg:border-l lg:border-ui-borde">
+                        <div
+                          class="text-xs font-bold uppercase tracking-wider mb-1"
+                          [class]="obj.cumplido ? 'text-estado-exito' : 'text-estado-aviso'"
+                        >
+                          {{ obj.cumplido ? 'Objetivo hoy · ✓' : 'Objetivo hoy' }}
+                        </div>
+                        <div class="flex items-baseline gap-1.5 flex-wrap tabular-nums">
+                          <span
+                            [class]="claseValorMetrica()"
+                            [class.text-estado-exito]="obj.cumplido"
+                            [class.text-estado-aviso]="!obj.cumplido"
+                          >
+                            {{ formatNum(obj.fabricadoHoy) }}
+                          </span>
+                          <span class="text-base lg:text-xl font-semibold text-ui-textoSuave">
+                            / {{ formatNum(obj.cantidadObjetivo) }}
+                          </span>
+                        </div>
+                        @if (bultosObjTotal) {
+                          <div
+                            class="text-xs lg:text-sm font-bold tabular-nums mt-1"
+                            [class]="obj.cumplido ? 'text-estado-exito' : 'text-estado-aviso'"
+                          >
+                            @if (obj.cumplido) {
+                              Cumplido · {{ bultosObjTotal }}
+                            } @else if (obj.fabricadoHoy > 0 && bultosObjFaltante) {
+                              Faltan {{ bultosObjFaltante }}
+                            } @else {
+                              {{ bultosObjTotal }}
+                            }
+                          </div>
+                        }
+                      </div>
+                    }
+                  </div>
+
+                  <!-- Botón proporcionado de carga (solo en /planta y si faltan unidades) -->
+                  @if (permitirCargaAvance()) {
+                    <div class="lg:col-span-2 flex lg:justify-end">
+                      @if (item.pendienteFabricar > 0) {
+                        <button
+                          type="button"
+                          (click)="cargarAvance.emit({ pedido, item })"
+                          class="w-full lg:w-auto px-5 py-3.5 rounded-control bg-marca-acento hover:bg-marca-acentoHover text-white font-bold text-sm lg:text-base shadow-sm transition active:scale-[0.98] whitespace-nowrap"
+                        >
+                          + Cargar avance
+                        </button>
+                      }
+                    </div>
+                  }
+                </div>
+
+                <!-- Barra de progreso limpia + porcentaje a la derecha -->
+                <div class="flex items-center gap-4">
+                  <div class="flex-1">
+                    <app-barra-progreso
+                      [porcentajeFabricado]="item.porcentajeFabricado"
+                      [altura]="alturaBarra()"
+                    />
+                  </div>
+                  <span class="text-xl lg:text-2xl font-black tabular-nums text-marca-acento w-16 text-right shrink-0">
+                    {{ item.porcentajeFabricado }}%
+                  </span>
+                </div>
+              </section>
+            }
+          </div>
+
+          <!-- Pie con timeline de entrega y próxima entrega en cola -->
+          <footer class="px-6 lg:px-10 py-3.5 bg-ui-sutil border-t border-ui-borde flex flex-col lg:flex-row lg:items-center justify-between gap-4 shrink-0">
+            <div class="flex-1 min-w-0">
+              <app-timeline-pedido
+                [fechaInicio]="pedido.fechaInicio"
+                [fechaEntrega]="pedido.fechaEntrega"
+                [diasRestantes]="pedido.resumen.diasRestantes"
+                [despachado]="pedido.estado.nombre === 'DESPACHADO'"
+              />
+            </div>
+
+            @if (proximoPedido(); as prox) {
+              <div class="lg:max-w-sm shrink-0 rounded-control border border-ui-borde bg-ui-tarjeta px-4 py-2.5 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="text-[11px] uppercase tracking-wider font-bold text-ui-textoSuave">
+                    Siguiente en cola (#2)
+                  </div>
+                  <div class="font-extrabold text-sm lg:text-base text-marca-acento truncate">
+                    {{ prox.cliente.nombre }}
+                    <span class="font-mono text-xs font-normal text-ui-textoSuave ml-1">
+                      {{ prox.codigo }}
+                    </span>
+                  </div>
+                </div>
+                @if (cantidadRestanteCola() > 0) {
+                  <span class="shrink-0 px-2 py-0.5 rounded-full bg-marca-acentoSuave text-marca-acento text-xs font-bold">
+                    +{{ cantidadRestanteCola() }} más
+                  </span>
+                }
+              </div>
+            }
+          </footer>
+        </article>
+      }
+    }
+  </main>
+</div>

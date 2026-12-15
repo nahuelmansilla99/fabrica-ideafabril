@@ -14,12 +14,15 @@ import {
   EstadoDto,
   PedidoResumenDto,
   ProductoDto,
+  VistaPlantaDto,
 } from '../../../../core/models/api.models';
 import { ApiService } from '../../../../core/services/api.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { SseService } from '../../../../core/services/sse.service';
 import { KpiCardComponent } from '../../../../shared/components/kpi-card/kpi-card.component';
 import { NavbarComponent } from '../../../../shared/components/navbar/navbar.component';
+import { ColaPlantaBannerComponent } from '../../components/cola-planta-banner/cola-planta-banner.component';
+import { ColaPlantaModalComponent } from '../../components/cola-planta-modal/cola-planta-modal.component';
 import { DespachoModalComponent } from '../../components/despacho-modal/despacho-modal.component';
 import { ObjetivoHoyModalComponent } from '../../components/objetivo-hoy-modal/objetivo-hoy-modal.component';
 import { PedidoCardComponent } from '../../components/pedido-card/pedido-card.component';
@@ -34,6 +37,8 @@ type FiltroKpi = 'todos' | 'abiertos' | 'atencion' | 'parcial' | 'despachados';
     ReactiveFormsModule,
     NavbarComponent,
     KpiCardComponent,
+    ColaPlantaBannerComponent,
+    ColaPlantaModalComponent,
     PedidoCardComponent,
     PedidoFormModalComponent,
     DespachoModalComponent,
@@ -56,11 +61,14 @@ export class TableroComponent implements OnInit, OnDestroy {
   });
 
   readonly pedidos = signal<PedidoResumenDto[]>([]);
+  readonly pedidosSinFiltro = signal<PedidoResumenDto[]>([]);
+  readonly vistaPlanta = signal<VistaPlantaDto | null>(null);
   readonly clientes = signal<ClienteDto[]>([]);
   readonly productos = signal<ProductoDto[]>([]);
   readonly estados = signal<EstadoDto[]>([]);
   readonly cargando = signal(true);
   readonly filtroKpi = signal<FiltroKpi>('todos');
+  readonly actualizandoPlantaId = signal<string | null>(null);
 
   readonly modalPedidoAbierto = signal(false);
   readonly pedidoEditando = signal<PedidoResumenDto | null>(null);
@@ -68,6 +76,26 @@ export class TableroComponent implements OnInit, OnDestroy {
   readonly pedidoDespachando = signal<PedidoResumenDto | null>(null);
   readonly modalObjetivoAbierto = signal(false);
   readonly pedidoObjetivo = signal<PedidoResumenDto | null>(null);
+  readonly modalColaAbierto = signal(false);
+
+  readonly posicionesCola = computed(() => {
+    const mapa = new Map<string, number>();
+    const vista = this.vistaPlanta();
+    if (!vista || vista.origenSeleccion !== 'COLA_MANUAL') {
+      return mapa;
+    }
+    if (vista.pedidoActual) {
+      mapa.set(vista.pedidoActual.id, 1);
+    }
+    vista.siguientes.forEach((p, idx) => {
+      mapa.set(p.id, idx + 2);
+    });
+    return mapa;
+  });
+
+  readonly colaManualIds = computed(() =>
+    (this.vistaPlanta()?.colaManual ?? []).map((p) => p.id),
+  );
 
   readonly kpis = computed(() => {
     const lista = this.pedidos();
@@ -109,12 +137,12 @@ export class TableroComponent implements OnInit, OnDestroy {
   private filtrosSub?: Subscription;
 
   async ngOnInit(): Promise<void> {
-    await Promise.all([this.cargarCatalogos(), this.cargarPedidos()]);
+    await Promise.all([this.cargarCatalogos(), this.cargarPedidos(), this.cargarVistaPlanta()]);
     this.filtrosSub = this.filtrosForm.valueChanges.subscribe(() => {
       void this.cargarPedidos();
     });
     this.sseSub = this.sse.conectar('/api/eventos/stream').subscribe(() => {
-      void this.cargarPedidos(false);
+      void Promise.all([this.cargarPedidos(false), this.cargarVistaPlanta()]);
     });
   }
 
@@ -168,9 +196,17 @@ export class TableroComponent implements OnInit, OnDestroy {
     this.modalPedidoAbierto.set(true);
   }
 
+  async cargarVistaPlanta(): Promise<void> {
+    try {
+      this.vistaPlanta.set(await this.api.obtenerColaPlanta());
+    } catch {
+      // ignorar fallo transitorio
+    }
+  }
+
   async alGuardarPedido(): Promise<void> {
     this.modalPedidoAbierto.set(false);
-    await this.cargarPedidos(false);
+    await Promise.all([this.cargarPedidos(false), this.cargarVistaPlanta()]);
   }
 
   abrirDespacho(pedido: PedidoResumenDto): void {
@@ -180,7 +216,7 @@ export class TableroComponent implements OnInit, OnDestroy {
 
   async alRegistrarDespacho(): Promise<void> {
     this.modalDespachoAbierto.set(false);
-    await this.cargarPedidos(false);
+    await Promise.all([this.cargarPedidos(false), this.cargarVistaPlanta()]);
   }
 
   abrirObjetivoHoy(pedido: PedidoResumenDto): void {
@@ -190,6 +226,33 @@ export class TableroComponent implements OnInit, OnDestroy {
 
   async alGuardarObjetivo(): Promise<void> {
     this.modalObjetivoAbierto.set(false);
+    await Promise.all([this.cargarPedidos(false), this.cargarVistaPlanta()]);
+  }
+
+  async mostrarEnPlanta(pedido: PedidoResumenDto): Promise<void> {
+    this.actualizandoPlantaId.set(pedido.id);
+    try {
+      const vista = await this.api.mostrarEnPlanta(pedido.id);
+      this.vistaPlanta.set(vista);
+      await this.cargarPedidos(false);
+    } finally {
+      this.actualizandoPlantaId.set(null);
+    }
+  }
+
+  async abrirOrdenarCola(): Promise<void> {
+    try {
+      const todos = await this.api.listarPedidos();
+      this.pedidosSinFiltro.set(todos);
+    } catch {
+      this.pedidosSinFiltro.set(this.pedidos());
+    }
+    this.modalColaAbierto.set(true);
+  }
+
+  async alGuardarCola(vista: VistaPlantaDto): Promise<void> {
+    this.modalColaAbierto.set(false);
+    this.vistaPlanta.set(vista);
     await this.cargarPedidos(false);
   }
 }

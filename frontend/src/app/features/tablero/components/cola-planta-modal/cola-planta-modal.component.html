@@ -1,0 +1,217 @@
+<app-modal
+  [abierto]="abierto()"
+  titulo="Orden de entregas en Planta y TV"
+  subtitulo="Cola manual de producción · Al terminarse una entrega avanza automáticamente a la siguiente"
+  tamano="xl"
+  variante="acento"
+  (cerrar)="cerrar.emit()"
+>
+  <div class="space-y-6">
+    <app-alerta-banner tipo="error" [mensaje]="error()" />
+
+    <!-- Sección 1: Cola configurada -->
+    <div class="space-y-3">
+      <div class="flex items-center justify-between gap-3 flex-wrap">
+        <div>
+          <h3 class="text-sm font-extrabold uppercase tracking-wider text-marca-acento">
+            Cola configurada ({{ pedidosEnCola().length }})
+          </h3>
+          <p class="text-xs text-ui-textoSuave mt-0.5">
+            Arrastrá las filas o usá los botones ↑ / ↓ para definir qué entrega se proyecta primero y cuál sigue.
+          </p>
+        </div>
+
+        @if (pedidosEnCola().length > 0) {
+          <button
+            type="button"
+            (click)="vaciarCola()"
+            class="px-3 py-1.5 rounded-control border border-ui-bordeFuerte text-xs font-semibold text-estado-peligro hover:bg-estado-peligroSuave transition"
+          >
+            Vaciar cola (modo automático)
+          </button>
+        }
+      </div>
+
+      @if (pedidosEnCola().length === 0) {
+        <div class="rounded-control border border-dashed border-ui-bordeFuerte bg-ui-sutil p-5 text-center space-y-1">
+          <div class="text-sm font-bold text-marca-acento">
+            Sin orden manual configurado
+          </div>
+          <p class="text-xs text-ui-textoSuave">
+            Planta y TV mostrarán automáticamente la entrega más urgente como respaldo hasta que agregues pedidos acá.
+          </p>
+        </div>
+      } @else {
+        <div class="space-y-2">
+          @for (p of pedidosEnCola(); track p.id; let i = $index; let primero = $first; let ultimo = $last) {
+            <div
+              draggable="true"
+              (dragstart)="alIniciarArrastre(p.id)"
+              (dragover)="alPermitirSoltar($event)"
+              (drop)="alSoltarSobre(p.id, $event)"
+              (dragend)="alTerminarArrastre()"
+              class="rounded-control border bg-ui-tarjeta px-4 py-3 flex items-center justify-between gap-3 cursor-grab active:cursor-grabbing transition"
+              [class]="
+                p.id === primerPendienteEnColaId()
+                  ? 'border-marca-acento bg-marca-acentoSuave/35'
+                  : 'border-ui-borde hover:border-ui-bordeFuerte'
+              "
+            >
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="text-ui-textoSuave font-mono text-xs select-none" aria-hidden="true">⋮⋮</span>
+
+                <span
+                  class="shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-xs font-extrabold tabular-nums"
+                  [class]="
+                    p.id === primerPendienteEnColaId()
+                      ? 'bg-marca-acento text-white'
+                      : 'bg-ui-fondo text-marca-acento border border-ui-borde'
+                  "
+                >
+                  {{ i + 1 }}
+                </span>
+
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-extrabold text-sm text-marca-acento truncate">
+                      {{ p.cliente.nombre }}
+                    </span>
+                    <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-ui-fondo text-ui-textoSuave">
+                      {{ p.codigo }}
+                    </span>
+                    <app-badge-plazo
+                      [diasRestantes]="p.resumen.diasRestantes"
+                      [despachado]="false"
+                    />
+                    @if (p.id === primerPendienteEnColaId()) {
+                      <span class="px-2 py-0.5 rounded-full bg-marca-acento text-white text-[11px] font-bold">
+                        En pantalla ahora
+                      </span>
+                    } @else if (p.resumen.totalPendienteFabricar === 0) {
+                      <span class="px-2 py-0.5 rounded-full bg-estado-exitoSuave text-estado-exito text-[11px] font-bold">
+                        Producción completa · se salta
+                      </span>
+                    }
+                  </div>
+                  <div class="text-xs text-ui-textoSuave tabular-nums mt-0.5">
+                    {{ p.resumen.porcentajeFabricado }}% fabricado ·
+                    Faltan {{ formatNum(p.resumen.totalPendienteFabricar) }} u.
+                    ({{ p.items.length }} producto{{ p.items.length === 1 ? '' : 's' }})
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  [disabled]="primero"
+                  (click)="mover(i, -1)"
+                  title="Subir prioridad"
+                  class="px-2.5 py-1 rounded-control border border-ui-bordeFuerte bg-ui-tarjeta text-marca-acento text-xs font-bold hover:bg-ui-sutil disabled:opacity-35 transition"
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  [disabled]="ultimo"
+                  (click)="mover(i, 1)"
+                  title="Bajar prioridad"
+                  class="px-2.5 py-1 rounded-control border border-ui-bordeFuerte bg-ui-tarjeta text-marca-acento text-xs font-bold hover:bg-ui-sutil disabled:opacity-35 transition"
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  (click)="quitarDeCola(p.id)"
+                  title="Quitar de la cola"
+                  class="px-2.5 py-1 rounded-control border border-ui-borde text-estado-peligro hover:bg-estado-peligroSuave text-xs font-bold transition"
+                >
+                  Quitar
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </div>
+
+    <!-- Sección 2: Otros pedidos pendientes de producción -->
+    <div class="space-y-3 pt-4 border-t border-ui-borde">
+      <div>
+        <h3 class="text-sm font-extrabold uppercase tracking-wider text-ui-textoSuave">
+          Entregas pendientes disponibles ({{ pedidosDisponibles().length }})
+        </h3>
+        <p class="text-xs text-ui-textoSuave mt-0.5">
+          Agregá pedidos a la cola manual para definir la secuencia de producción.
+        </p>
+      </div>
+
+      @if (pedidosDisponibles().length === 0) {
+        <div class="rounded-control bg-ui-sutil border border-ui-borde p-4 text-xs text-ui-textoSuave text-center">
+          No hay otros pedidos pendientes de fabricación fuera de la cola.
+        </div>
+      } @else {
+        <div class="space-y-2 max-h-60 overflow-y-auto pr-1">
+          @for (p of pedidosDisponibles(); track p.id) {
+            <div class="rounded-control border border-ui-borde bg-ui-sutil/70 px-4 py-2.5 flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-bold text-sm text-marca-acento truncate">
+                    {{ p.cliente.nombre }}
+                  </span>
+                  <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-ui-tarjeta border border-ui-borde text-ui-textoSuave">
+                    {{ p.codigo }}
+                  </span>
+                  <app-badge-plazo
+                    [diasRestantes]="p.resumen.diasRestantes"
+                    [despachado]="false"
+                  />
+                </div>
+                <div class="text-xs text-ui-textoSuave tabular-nums mt-0.5">
+                  {{ p.resumen.porcentajeFabricado }}% fabricado · Faltan
+                  {{ formatNum(p.resumen.totalPendienteFabricar) }} u.
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  (click)="ponerPrimero(p.id)"
+                  class="px-3 py-1.5 rounded-control bg-marca-primario hover:bg-marca-primarioOscuro text-white text-xs font-bold transition"
+                >
+                  Poner 1°
+                </button>
+                <button
+                  type="button"
+                  (click)="agregarAlFinal(p.id)"
+                  class="px-3 py-1.5 rounded-control border border-ui-bordeFuerte bg-ui-tarjeta hover:bg-ui-sutil text-marca-acento text-xs font-bold transition"
+                >
+                  + Agregar
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </div>
+
+    <!-- Pie de acciones -->
+    <div class="flex items-center justify-end gap-3 pt-4 border-t border-ui-borde">
+      <button
+        type="button"
+        (click)="cerrar.emit()"
+        class="px-4 py-2 rounded-control border border-ui-bordeFuerte bg-ui-tarjeta hover:bg-ui-sutil text-marca-acento text-sm font-semibold transition"
+      >
+        Cancelar
+      </button>
+      <button
+        type="button"
+        [disabled]="guardando()"
+        (click)="guardar()"
+        class="px-5 py-2 rounded-control bg-marca-acento hover:bg-marca-acentoHover text-white text-sm font-bold shadow-sm disabled:opacity-50 transition"
+      >
+        {{ guardando() ? 'Guardando...' : 'Guardar orden y aplicar en vivo' }}
+      </button>
+    </div>
+  </div>
+</app-modal>

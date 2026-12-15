@@ -14,6 +14,7 @@ import {
   TipoMetaPedido,
   TvTableroDto,
   UsuarioDto,
+  VistaPlantaDto,
 } from '../models/api.models';
 
 @Injectable({ providedIn: 'root' })
@@ -37,6 +38,26 @@ export class ApiService {
 
   listarPedidosPlanta() {
     return firstValueFrom(this.http.get<PedidoResumenDto[]>('/api/pedidos/planta'));
+  }
+
+  obtenerVistaPlanta() {
+    return firstValueFrom(this.http.get<VistaPlantaDto>('/api/pedidos/planta/actual'));
+  }
+
+  obtenerColaPlanta() {
+    return firstValueFrom(this.http.get<VistaPlantaDto>('/api/pedidos/cola-planta'));
+  }
+
+  mostrarEnPlanta(id: string) {
+    return firstValueFrom(
+      this.http.patch<VistaPlantaDto>(`/api/pedidos/${id}/mostrar-en-planta`, {}),
+    );
+  }
+
+  actualizarColaPlanta(pedidoIds: string[]) {
+    return firstValueFrom(
+      this.http.put<VistaPlantaDto>('/api/pedidos/cola-planta', { pedidoIds }),
+    );
   }
 
   obtenerPedido(id: string) {

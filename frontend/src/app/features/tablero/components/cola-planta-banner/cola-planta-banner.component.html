@@ -1,0 +1,96 @@
+<section class="bg-ui-tarjeta border border-ui-borde rounded-tarjeta px-5 py-4 shadow-sm flex flex-col gap-3">
+  <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+    <div class="flex items-start sm:items-center gap-3.5 min-w-0">
+      <span
+        class="shrink-0 mt-1 sm:mt-0 w-3 h-3 rounded-full"
+        [class]="pedidoActual() ? 'bg-estado-exito animate-pulse' : 'bg-ui-bordeFuerte'"
+        aria-hidden="true"
+      ></span>
+
+      <div class="min-w-0">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-xs font-bold uppercase tracking-wider text-ui-textoSuave">
+            En pantalla ahora · Planta y TV
+          </span>
+
+          @if (vista()?.origenSeleccion === 'COLA_MANUAL') {
+            <span class="px-2 py-0.5 rounded-full bg-marca-acentoSuave text-marca-acento text-[11px] font-bold">
+              Orden manual (#1)
+            </span>
+          } @else if (vista()?.origenSeleccion === 'RESPALDO_URGENTE') {
+            <span class="px-2 py-0.5 rounded-full bg-estado-avisoSuave text-estado-aviso text-[11px] font-bold">
+              Automático · Entrega más urgente
+            </span>
+          }
+        </div>
+
+        @if (pedidoActual(); as actual) {
+          <div class="flex items-baseline gap-2.5 flex-wrap mt-0.5">
+            <span class="text-lg font-extrabold text-marca-acento truncate">
+              {{ actual.cliente.nombre }}
+            </span>
+            <span class="text-xs font-mono px-2 py-0.5 rounded bg-ui-fondo text-ui-textoSuave">
+              {{ actual.codigo }}
+            </span>
+            <span class="text-sm text-ui-textoSuave tabular-nums">
+              <strong class="text-marca-acento">{{ actual.resumen.porcentajeFabricado }}%</strong>
+              fabricado ·
+              @if (actual.resumen.totalPendienteFabricar > 0) {
+                Faltan
+                <strong class="text-marca-primario">
+                  {{ formatNum(actual.resumen.totalPendienteFabricar) }}
+                </strong>
+                u.
+              } @else {
+                <strong class="text-estado-exito">Producción completa</strong>
+              }
+            </span>
+          </div>
+        } @else {
+          <div class="text-sm font-medium text-ui-textoSuave mt-0.5">
+            No hay entregas abiertas para mostrar en Planta y TV.
+          </div>
+        }
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2.5 shrink-0 flex-wrap">
+      @if (auth.tienePermiso('GESTIONAR_PEDIDOS')) {
+        <button
+          type="button"
+          (click)="abrirOrdenarCola.emit()"
+          class="px-4 py-2 rounded-control bg-marca-acento hover:bg-marca-acentoHover text-white text-xs font-bold shadow-sm transition"
+        >
+          Ordenar cola de planta
+          @if ((vista()?.resumen?.enCola ?? 0) > 0) {
+            <span class="ml-1.5 px-1.5 py-0.5 rounded bg-white/20 tabular-nums">
+              {{ vista()?.resumen?.enCola }}
+            </span>
+          }
+        </button>
+      }
+
+      @if (auth.esAdminOSysadmin()) {
+        <a
+          routerLink="/planta"
+          class="px-3.5 py-2 rounded-control border border-ui-bordeFuerte bg-ui-tarjeta hover:bg-ui-sutil text-marca-acento text-xs font-semibold transition"
+        >
+          Abrir /planta →
+        </a>
+      }
+    </div>
+  </div>
+
+  @if (siguientes().length > 0) {
+    <div class="pt-2.5 border-t border-ui-borde flex items-center gap-2 flex-wrap">
+      <span class="text-xs font-bold text-ui-textoSuave mr-1">Siguientes en cola:</span>
+      @for (sig of siguientes(); track sig.id; let i = $index) {
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-control bg-ui-sutil border border-ui-borde text-xs">
+          <span class="font-extrabold text-marca-acento">#{{ i + 2 }}</span>
+          <span class="font-semibold text-ui-texto">{{ sig.cliente.nombre }}</span>
+          <span class="font-mono text-[11px] text-ui-textoSuave">{{ sig.codigo }}</span>
+        </span>
+      }
+    </div>
+  }
+</section>

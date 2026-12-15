@@ -75,6 +75,7 @@ export type TipoAlertaPedido =
   | 'CANCELADO';
 
 export type TipoMetaPedido = 'HOY' | 'DIARIO_HABIL';
+export type OrigenSeleccionPlanta = 'COLA_MANUAL' | 'RESPALDO_URGENTE';
 
 export interface ObjetivoHoyItemDto {
   tipo: TipoMetaPedido;
@@ -114,6 +115,7 @@ export interface PedidoResumenDto {
   fechaEntrega: string;
   metaTipo: TipoMetaPedido | null;
   metaFecha: string | null;
+  ordenPlanta: number | null;
   observaciones: string | null;
   activo: boolean;
   creadoEn: string;
@@ -222,12 +224,20 @@ export interface ReporteResumenDto {
   }>;
 }
 
-export interface TvTableroDto {
+export interface VistaPlantaDto {
   actualizadoEn: string;
+  origenSeleccion: OrigenSeleccionPlanta | null;
+  pedidoActual: PedidoResumenDto | null;
+  siguientes: PedidoResumenDto[];
+  colaManual: PedidoResumenDto[];
   resumen: {
     abiertos: number;
     atencion: number;
     listos: number;
+    enCola: number;
   };
+}
+
+export interface TvTableroDto extends VistaPlantaDto {
   pedidos: PedidoResumenDto[];
 }

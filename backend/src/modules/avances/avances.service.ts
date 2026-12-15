@@ -1,6 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DataSource } from 'typeorm';
 import { ESTADOS_BASE } from '../../common/constants/dominio.constants';
 import { AvanceProduccion, PedidoItem, Usuario } from '../../database/entities';
 import { AuthService } from '../auth/auth.service';
@@ -10,12 +9,7 @@ import { CrearAvanceOficinaDto, CrearAvancePlantaDto } from './dto/avance.dto';
 @Injectable()
 export class AvancesService {
   constructor(
-    @InjectRepository(AvanceProduccion)
-    private readonly avanceRepo: Repository<AvanceProduccion>,
-    @InjectRepository(PedidoItem)
-    private readonly itemRepo: Repository<PedidoItem>,
-    @InjectRepository(Usuario)
-    private readonly usuarioRepo: Repository<Usuario>,
+    private readonly dataSource: DataSource,
     private readonly authService: AuthService,
     private readonly eventosService: EventosService,
   ) {}
@@ -33,24 +27,59 @@ export class AvancesService {
   }
 
   async anular(id: string): Promise<AvanceProduccion> {
-    const avance = await this.avanceRepo.findOne({ where: { id } });
-    if (!avance) {
-      throw new NotFoundException('Registro de avance no encontrado.');
-    }
-    avance.activo = false;
-    const guardado = await this.avanceRepo.save(avance);
-    this.eventosService.emitir('avance_actualizado', guardado.id);
+    const { guardado, pedidoId } = await this.dataSource.transaction(async (manager) => {
+      const avance = await manager.findOne(AvanceProduccion, {
+        where: { id },
+        relations: { pedidoItem: true },
+      });
+      if (!avance) {
+        throw new NotFoundException('Registro de avance no encontrado.');
+      }
+      avance.activo = false;
+      const saved = await manager.save(AvanceProduccion, avance);
+      return { guardado: saved, pedidoId: avance.pedidoItem?.pedidoId };
+    });
+
+    this.eventosService.emitir('avance_actualizado', pedidoId ?? guardado.id);
     return guardado;
   }
 
   async reactivar(id: string): Promise<AvanceProduccion> {
-    const avance = await this.avanceRepo.findOne({ where: { id } });
-    if (!avance) {
-      throw new NotFoundException('Registro de avance no encontrado.');
-    }
-    avance.activo = true;
-    const guardado = await this.avanceRepo.save(avance);
-    this.eventosService.emitir('avance_actualizado', guardado.id);
+    const { guardado, pedidoId } = await this.dataSource.transaction(async (manager) => {
+      const avance = await manager.findOne(AvanceProduccion, {
+        where: { id },
+        relations: { pedidoItem: true },
+      });
+      if (!avance) {
+        throw new NotFoundException('Registro de avance no encontrado.');
+      }
+
+      if (!avance.activo) {
+        const item = await manager
+          .createQueryBuilder(PedidoItem, 'item')
+          .leftJoinAndSelect('item.avances', 'av', 'av.activo = true')
+          .where('item.id = :id', { id: avance.pedidoItemId })
+          .getOne();
+
+        if (!item) {
+          throw new NotFoundException('El ítem del pedido no existe.');
+        }
+
+        const yaFabricado = (item.avances ?? []).reduce((acc, a) => acc + a.cantidad, 0);
+        const pendiente = Math.max(0, item.cantidadPedida - yaFabricado);
+        if (avance.cantidad > pendiente) {
+          throw new BadRequestException(
+            `No se puede reactivar este avance de ${avance.cantidad} unidades: solo faltan ${pendiente} para completar el producto.`,
+          );
+        }
+      }
+
+      avance.activo = true;
+      const saved = await manager.save(AvanceProduccion, avance);
+      return { guardado: saved, pedidoId: avance.pedidoItem?.pedidoId };
+    });
+
+    this.eventosService.emitir('avance_actualizado', pedidoId ?? guardado.id);
     return guardado;
   }
 
@@ -59,36 +88,61 @@ export class AvancesService {
     usuarioId: string,
     cantidad: number,
   ): Promise<AvanceProduccion> {
-    const item = await this.itemRepo.findOne({
-      where: { id: pedidoItemId, activo: true },
-      relations: { pedido: { estado: true } },
-    });
-    if (!item || !item.pedido?.activo) {
-      throw new NotFoundException('El ítem del pedido no existe o está inactivo.');
-    }
+    const { avance, pedidoId } = await this.dataSource.transaction(async (manager) => {
+      const item = await manager
+        .createQueryBuilder(PedidoItem, 'item')
+        .innerJoinAndSelect('item.pedido', 'pedido')
+        .innerJoinAndSelect('pedido.estado', 'estado')
+        .leftJoinAndSelect('item.avances', 'avance', 'avance.activo = true')
+        .where('item.id = :id', { id: pedidoItemId })
+        .andWhere('item.activo = true')
+        .getOne();
 
-    const estadoNombre = item.pedido.estado?.nombre;
-    if (estadoNombre === ESTADOS_BASE.DESPACHADO || estadoNombre === ESTADOS_BASE.CANCELADO) {
-      throw new BadRequestException(
-        `No se pueden cargar avances en un pedido con estado ${estadoNombre}.`,
+      if (!item || !item.pedido?.activo) {
+        throw new NotFoundException('El ítem del pedido no existe o está inactivo.');
+      }
+
+      const estadoNombre = item.pedido.estado?.nombre;
+      if (estadoNombre === ESTADOS_BASE.DESPACHADO || estadoNombre === ESTADOS_BASE.CANCELADO) {
+        throw new BadRequestException(
+          `No se pueden cargar avances en un pedido con estado ${estadoNombre}.`,
+        );
+      }
+
+      const yaFabricado = (item.avances ?? []).reduce((acc, a) => acc + a.cantidad, 0);
+      const pendiente = Math.max(0, item.cantidadPedida - yaFabricado);
+      if (pendiente === 0) {
+        throw new BadRequestException(
+          'Este producto ya alcanzó el 100% de la cantidad pedida.',
+        );
+      }
+      if (cantidad > pendiente) {
+        throw new BadRequestException(
+          `No podés cargar ${cantidad} unidades: solo faltan ${pendiente} para completar este producto.`,
+        );
+      }
+
+      const usuario = await manager.findOne(Usuario, { where: { id: usuarioId, activo: true } });
+      if (!usuario) {
+        throw new BadRequestException(
+          'El usuario que registra el avance no existe o está inactivo.',
+        );
+      }
+
+      const creado = await manager.save(
+        AvanceProduccion,
+        manager.create(AvanceProduccion, {
+          pedidoItemId: item.id,
+          usuarioId: usuario.id,
+          cantidad,
+          activo: true,
+        }),
       );
-    }
 
-    const usuario = await this.usuarioRepo.findOne({ where: { id: usuarioId, activo: true } });
-    if (!usuario) {
-      throw new BadRequestException('El usuario que registra el avance no existe o está inactivo.');
-    }
+      return { avance: creado, pedidoId: item.pedidoId };
+    });
 
-    const avance = await this.avanceRepo.save(
-      this.avanceRepo.create({
-        pedidoItemId: item.id,
-        usuarioId: usuario.id,
-        cantidad,
-        activo: true,
-      }),
-    );
-
-    this.eventosService.emitir('avance_registrado', item.pedidoId);
+    this.eventosService.emitir('avance_registrado', pedidoId);
     return avance;
   }
 }

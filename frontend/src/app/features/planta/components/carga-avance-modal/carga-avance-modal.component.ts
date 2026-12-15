@@ -71,6 +71,16 @@ export class CargaAvanceModalComponent implements OnDestroy {
         this.resetearEstado();
       }
     });
+
+    effect(() => {
+      const pendiente = this.item()?.pendienteFabricar;
+      const validadores = [Validators.required, Validators.min(1)];
+      if (pendiente !== undefined) {
+        validadores.push(Validators.max(Math.max(0, pendiente)));
+      }
+      this.formCantidad.controls.cantidad.setValidators(validadores);
+      this.formCantidad.controls.cantidad.updateValueAndValidity({ emitEvent: false });
+    });
   }
 
   ngOnDestroy(): void {
@@ -121,8 +131,18 @@ export class CargaAvanceModalComponent implements OnDestroy {
 
   sumarCantidad(delta: number): void {
     const actual = Number(this.formCantidad.controls.cantidad.value || 0);
-    this.formCantidad.controls.cantidad.setValue(actual + delta);
+    const maximo = this.item()?.pendienteFabricar;
+    const siguiente = maximo !== undefined ? Math.min(actual + delta, maximo) : actual + delta;
+    this.formCantidad.controls.cantidad.setValue(siguiente);
     this.segundosRestantes.set(25);
+  }
+
+  completarRestante(): void {
+    const maximo = this.item()?.pendienteFabricar ?? 0;
+    if (maximo > 0) {
+      this.formCantidad.controls.cantidad.setValue(maximo);
+      this.segundosRestantes.set(25);
+    }
   }
 
   limpiarCantidad(): void {
@@ -135,6 +155,12 @@ export class CargaAvanceModalComponent implements OnDestroy {
     const token = this.pinToken();
     const cantidad = Number(this.formCantidad.controls.cantidad.value || 0);
     if (!item || !token || this.formCantidad.invalid || cantidad <= 0 || this.guardando()) return;
+    if (cantidad > item.pendienteFabricar) {
+      this.error.set(
+        `No podés cargar ${formatNumero(cantidad)} unidades: solo faltan ${formatNumero(item.pendienteFabricar)}.`,
+      );
+      return;
+    }
 
     this.guardando.set(true);
     this.error.set(null);

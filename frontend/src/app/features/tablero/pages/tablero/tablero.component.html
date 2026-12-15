@@ -26,6 +26,11 @@
       </div>
     </div>
 
+    <app-cola-planta-banner
+      [vista]="vistaPlanta()"
+      (abrirOrdenarCola)="abrirOrdenarCola()"
+    />
+
     <div class="grid grid-cols-4 gap-4">
       <app-kpi-card
         etiqueta="Pedidos abiertos"
@@ -125,9 +130,14 @@
         @for (pedido of pedidosFiltrados(); track pedido.id) {
           <app-pedido-card
             [pedido]="pedido"
+            [enPlantaAhora]="vistaPlanta()?.pedidoActual?.id === pedido.id"
+            [posicionCola]="posicionesCola().get(pedido.id) ?? null"
+            [origenPlanta]="vistaPlanta()?.origenSeleccion ?? null"
+            [actualizandoPlanta]="actualizandoPlantaId() === pedido.id"
             (editar)="abrirEditarPedido($event)"
             (despachar)="abrirDespacho($event)"
             (definirObjetivo)="abrirObjetivoHoy($event)"
+            (mostrarEnPlanta)="mostrarEnPlanta($event)"
           />
         }
       </div>
@@ -156,5 +166,13 @@
     [pedido]="pedidoObjetivo()"
     (cerrar)="modalObjetivoAbierto.set(false)"
     (guardado)="alGuardarObjetivo()"
+  />
+
+  <app-cola-planta-modal
+    [abierto]="modalColaAbierto()"
+    [pedidos]="pedidosSinFiltro()"
+    [colaInicialIds]="colaManualIds()"
+    (cerrar)="modalColaAbierto.set(false)"
+    (guardado)="alGuardarCola($event)"
   />
 </div>

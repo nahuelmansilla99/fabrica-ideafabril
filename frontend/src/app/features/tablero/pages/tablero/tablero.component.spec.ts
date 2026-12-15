@@ -21,6 +21,15 @@ describe('TableroComponent', () => {
             listarProductos: jest.fn().mockResolvedValue([]),
             listarEstados: jest.fn().mockResolvedValue([]),
             listarPedidos: jest.fn().mockResolvedValue([]),
+            obtenerColaPlanta: jest.fn().mockResolvedValue({
+              actualizadoEn: '2026-12-15T10:00:00Z',
+              origenSeleccion: null,
+              pedidoActual: null,
+              siguientes: [],
+              colaManual: [],
+              resumen: { abiertos: 0, atencion: 0, listos: 0, enCola: 0 },
+            }),
+            mostrarEnPlanta: jest.fn(),
           },
         },
         { provide: SseService, useValue: { conectar: jest.fn().mockReturnValue(EMPTY) } },
@@ -29,6 +38,7 @@ describe('TableroComponent', () => {
           useValue: {
             usuario: signal(null),
             esSysadmin: signal(false),
+            esAdminOSysadmin: signal(true),
             tienePermiso: () => true,
             logout: jest.fn(),
           },

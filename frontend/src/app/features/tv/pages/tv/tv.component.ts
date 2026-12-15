@@ -5,23 +5,12 @@ import { TvTableroDto } from '../../../../core/models/api.models';
 import { ApiService } from '../../../../core/services/api.service';
 import { RelojService } from '../../../../core/services/reloj.service';
 import { SseService } from '../../../../core/services/sse.service';
-import { BadgeAlertaComponent } from '../../../../shared/components/badge-alerta/badge-alerta.component';
-import { BadgePlazoComponent } from '../../../../shared/components/badge-plazo/badge-plazo.component';
-import { BarraProgresoComponent } from '../../../../shared/components/barra-progreso/barra-progreso.component';
-import { ObjetivoHoyComponent } from '../../../../shared/components/objetivo-hoy/objetivo-hoy.component';
-import { TimelinePedidoComponent } from '../../../../shared/components/timeline-pedido/timeline-pedido.component';
-import { formatNumero } from '../../../../shared/utils/formato.util';
+import { EntregaPantallaCompletaComponent } from '../../../../shared/components/entrega-pantalla-completa/entrega-pantalla-completa.component';
 
 @Component({
   selector: 'app-tv',
   standalone: true,
-  imports: [
-    BadgeAlertaComponent,
-    BadgePlazoComponent,
-    BarraProgresoComponent,
-    ObjetivoHoyComponent,
-    TimelinePedidoComponent,
-  ],
+  imports: [EntregaPantallaCompletaComponent],
   templateUrl: './tv.component.html',
   styleUrl: './tv.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -33,9 +22,8 @@ export class TvComponent implements OnInit, OnDestroy {
   readonly reloj = inject(RelojService);
 
   readonly datos = signal<TvTableroDto | null>(null);
+  readonly cargando = signal(true);
   readonly error = signal<string | null>(null);
-
-  readonly formatNum = formatNumero;
 
   private token = '';
   private sseSub?: Subscription;
@@ -44,6 +32,7 @@ export class TvComponent implements OnInit, OnDestroy {
   async ngOnInit(): Promise<void> {
     this.token = this.route.snapshot.queryParamMap.get('token') ?? '';
     if (!this.token) {
+      this.cargando.set(false);
       this.error.set('Falta el parámetro ?token=... en la URL de la pantalla TV.');
       return;
     }
@@ -69,6 +58,8 @@ export class TvComponent implements OnInit, OnDestroy {
       this.error.set(null);
     } catch {
       this.error.set('El token de TV es inválido o el servidor no responde.');
+    } finally {
+      this.cargando.set(false);
     }
   }
 }

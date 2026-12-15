@@ -14,6 +14,7 @@ const PEDIDO_MOCK: PedidoResumenDto = {
   fechaEntrega: '2026-12-18',
   metaTipo: null,
   metaFecha: null,
+  ordenPlanta: null,
   observaciones: null,
   activo: true,
   creadoEn: '2026-12-10T10:00:00Z',
@@ -73,7 +74,9 @@ describe('PedidoCardComponent', () => {
     fixture.detectChanges();
 
     const spyEditar = jest.fn();
+    const spyMostrarEnPlanta = jest.fn();
     fixture.componentInstance.editar.subscribe(spyEditar);
+    fixture.componentInstance.mostrarEnPlanta.subscribe(spyMostrarEnPlanta);
 
     const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(texto).toContain('EDEMSA');
@@ -83,5 +86,20 @@ describe('PedidoCardComponent', () => {
     const botones = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
     botones.find((b) => b.textContent?.includes('Editar'))?.click();
     expect(spyEditar).toHaveBeenCalledWith(PEDIDO_MOCK);
+
+    botones.find((b) => b.textContent?.includes('Mostrar en planta'))?.click();
+    expect(spyMostrarEnPlanta).toHaveBeenCalledWith(PEDIDO_MOCK);
+  });
+
+  it('oculta el botón Mostrar en planta cuando ya está fijado en planta manualmente', () => {
+    const fixture = TestBed.createComponent(PedidoCardComponent);
+    fixture.componentRef.setInput('pedido', PEDIDO_MOCK);
+    fixture.componentRef.setInput('enPlantaAhora', true);
+    fixture.componentRef.setInput('origenPlanta', 'COLA_MANUAL');
+    fixture.detectChanges();
+
+    const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(texto).toContain('En Planta y TV · #1');
+    expect(texto).not.toContain('Mostrar en planta');
   });
 });
