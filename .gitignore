@@ -1,7 +1,16 @@
 node_modules/
 dist/
 .angular/
-.env
+coverage/
 *.log
 .DS_Store
-coverage/
+
+# Variables de entorno (solo se versiona .env.example)
+.env
+.env.*
+!.env.example
+
+# Configuraciones locales de agentes IA
+.agent/
+.agents/
+AGENTS.md

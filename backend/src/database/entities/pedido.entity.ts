@@ -48,8 +48,11 @@ export class Pedido {
   @Column({ name: 'fecha_entrega', type: 'date' })
   fechaEntrega!: string;
 
-  @Column({ name: 'meta_fecha_hora', type: 'timestamptz', nullable: true })
-  metaFechaHora!: Date | null;
+  @Column({ name: 'meta_tipo', type: 'varchar', length: 20, nullable: true })
+  metaTipo!: string | null;
+
+  @Column({ name: 'meta_fecha', type: 'date', nullable: true })
+  metaFecha!: string | null;
 
   @Column({ type: 'text', nullable: true })
   observaciones!: string | null;

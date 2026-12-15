@@ -2,6 +2,7 @@ import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from
 import { JwtService } from '@nestjs/jwt';
 import { Request } from 'express';
 import { COOKIE_AUTH, COOKIE_ESTACION_PLANTA, ROLES_BASE } from '../constants/dominio.constants';
+import { PERMISOS } from '../constants/permisos.constants';
 
 @Injectable()
 export class EstacionPlantaGuard implements CanActivate {
@@ -19,7 +20,7 @@ export class EstacionPlantaGuard implements CanActivate {
           return true;
         }
       } catch {
-        // continuar y verificar sesión de oficina
+        // continuar y verificar sesión de usuario
       }
     }
 
@@ -30,11 +31,17 @@ export class EstacionPlantaGuard implements CanActivate {
 
     if (sessionToken) {
       try {
-        const payload = this.jwtService.verify<{ rolNombre?: string }>(sessionToken);
+        const payload = this.jwtService.verify<{ rolNombre?: string; permisos?: string[] }>(
+          sessionToken,
+        );
+        const permisos = payload.permisos ?? [];
         if (
           payload.rolNombre === ROLES_BASE.SYSADMIN ||
           payload.rolNombre === ROLES_BASE.ADMIN ||
-          payload.rolNombre === ROLES_BASE.ESTACION_PLANTA
+          payload.rolNombre === ROLES_BASE.ESTACION_PLANTA ||
+          permisos.includes(PERMISOS.ACCESO_ESTACION_PLANTA) ||
+          permisos.includes(PERMISOS.VER_TABLERO) ||
+          permisos.includes(PERMISOS.ADMINISTRAR_SISTEMA)
         ) {
           return true;
         }

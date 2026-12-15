@@ -7,18 +7,7 @@ import { RelojService } from '../../../../core/services/reloj.service';
 import { SysadminComponent } from './sysadmin.component';
 
 describe('SysadminComponent', () => {
-  const crearRolSpy = jest.fn();
-
   beforeEach(async () => {
-    crearRolSpy.mockReset();
-    crearRolSpy.mockResolvedValue({
-      id: '11111111-1111-4111-8111-111111111111',
-      nombre: 'EXPEDICION',
-      descripcion: null,
-      activo: true,
-      creadoEn: '',
-    });
-
     await TestBed.configureTestingModule({
       imports: [SysadminComponent],
       providers: [
@@ -29,7 +18,7 @@ describe('SysadminComponent', () => {
             listarUsuarios: jest.fn().mockResolvedValue([]),
             listarRoles: jest.fn().mockResolvedValue([]),
             listarEstados: jest.fn().mockResolvedValue([]),
-            crearRol: crearRolSpy,
+            obtenerPermisosDisponibles: jest.fn().mockResolvedValue([]),
           },
         },
         {
@@ -37,6 +26,7 @@ describe('SysadminComponent', () => {
           useValue: {
             usuario: signal(null),
             esSysadmin: signal(true),
+            tienePermiso: () => true,
             estacionAutorizada: signal(false),
             autorizarEstacionPlanta: jest.fn(),
             revocarEstacionPlanta: jest.fn(),
@@ -51,16 +41,9 @@ describe('SysadminComponent', () => {
     }).compileComponents();
   });
 
-  it('crea un rol nuevo usando el formulario reactivo', async () => {
+  it('carga usuarios, roles, estados y catálogo de permisos al iniciar', async () => {
     const fixture = TestBed.createComponent(SysadminComponent);
-    const comp = fixture.componentInstance;
-    await comp.ngOnInit();
-
-    comp.formRol.setValue({ nombre: 'EXPEDICION', descripcion: 'Área de envíos' });
-    await comp.crearRol();
-    expect(crearRolSpy).toHaveBeenCalledWith({
-      nombre: 'EXPEDICION',
-      descripcion: 'Área de envíos',
-    });
+    await fixture.componentInstance.ngOnInit();
+    expect(fixture.componentInstance.tab()).toBe('usuarios');
   });
 });

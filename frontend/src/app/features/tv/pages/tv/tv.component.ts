@@ -6,14 +6,22 @@ import { ApiService } from '../../../../core/services/api.service';
 import { RelojService } from '../../../../core/services/reloj.service';
 import { SseService } from '../../../../core/services/sse.service';
 import { BadgeAlertaComponent } from '../../../../shared/components/badge-alerta/badge-alerta.component';
+import { BadgePlazoComponent } from '../../../../shared/components/badge-plazo/badge-plazo.component';
 import { BarraProgresoComponent } from '../../../../shared/components/barra-progreso/barra-progreso.component';
+import { ObjetivoHoyComponent } from '../../../../shared/components/objetivo-hoy/objetivo-hoy.component';
 import { TimelinePedidoComponent } from '../../../../shared/components/timeline-pedido/timeline-pedido.component';
-import { formatFechaHoraArg, formatNumero } from '../../../../shared/utils/formato.util';
+import { formatNumero } from '../../../../shared/utils/formato.util';
 
 @Component({
   selector: 'app-tv',
   standalone: true,
-  imports: [BadgeAlertaComponent, BarraProgresoComponent, TimelinePedidoComponent],
+  imports: [
+    BadgeAlertaComponent,
+    BadgePlazoComponent,
+    BarraProgresoComponent,
+    ObjetivoHoyComponent,
+    TimelinePedidoComponent,
+  ],
   templateUrl: './tv.component.html',
   styleUrl: './tv.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -28,7 +36,6 @@ export class TvComponent implements OnInit, OnDestroy {
   readonly error = signal<string | null>(null);
 
   readonly formatNum = formatNumero;
-  readonly formatFechaHora = formatFechaHoraArg;
 
   private token = '';
   private sseSub?: Subscription;

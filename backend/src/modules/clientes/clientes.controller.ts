@@ -10,8 +10,8 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ROLES_BASE } from '../../common/constants/dominio.constants';
-import { Roles } from '../../common/decorators/roles.decorator';
+import { PERMISOS } from '../../common/constants/permisos.constants';
+import { Permisos } from '../../common/decorators/permisos.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { ActualizarClienteDto, CrearClienteDto } from './dto/cliente.dto';
@@ -23,25 +23,25 @@ export class ClientesController {
   constructor(private readonly clientesService: ClientesService) {}
 
   @Get()
-  @Roles(ROLES_BASE.SYSADMIN, ROLES_BASE.ADMIN)
+  @Permisos(PERMISOS.VER_TABLERO, PERMISOS.GESTIONAR_CATALOGOS, PERMISOS.VER_REPORTES)
   listar(@Query('incluirInactivos') incluirInactivos?: string) {
     return this.clientesService.listar(incluirInactivos === 'true');
   }
 
   @Post()
-  @Roles(ROLES_BASE.SYSADMIN, ROLES_BASE.ADMIN)
+  @Permisos(PERMISOS.GESTIONAR_CATALOGOS)
   crear(@Body() dto: CrearClienteDto) {
     return this.clientesService.crear(dto);
   }
 
   @Patch(':id')
-  @Roles(ROLES_BASE.SYSADMIN, ROLES_BASE.ADMIN)
+  @Permisos(PERMISOS.GESTIONAR_CATALOGOS)
   actualizar(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ActualizarClienteDto) {
     return this.clientesService.actualizar(id, dto);
   }
 
   @Delete(':id')
-  @Roles(ROLES_BASE.SYSADMIN, ROLES_BASE.ADMIN)
+  @Permisos(PERMISOS.GESTIONAR_CATALOGOS)
   desactivar(@Param('id', ParseUUIDPipe) id: string) {
     return this.clientesService.desactivar(id);
   }

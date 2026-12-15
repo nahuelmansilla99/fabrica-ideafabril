@@ -5,6 +5,10 @@
         <div class="flex items-center gap-2.5 flex-wrap">
           <h2 class="text-xl font-extrabold text-marca-acento">{{ p.cliente.nombre }}</h2>
           <span class="text-xs font-mono px-2 py-0.5 rounded bg-ui-fondo text-ui-textoSuave">{{ p.codigo }}</span>
+          <app-badge-plazo
+            [diasRestantes]="p.resumen.diasRestantes"
+            [despachado]="p.estado.nombre === 'DESPACHADO'"
+          />
           <span class="text-xs font-semibold px-2 py-0.5 rounded bg-ui-fondo text-ui-texto">{{ p.estado.nombre }}</span>
         </div>
         @if (p.resumen.motivoAlerta) {
@@ -17,13 +21,6 @@
 
       <app-badge-alerta [alerta]="p.resumen.alerta" [etiqueta]="p.resumen.etiquetaAlerta" />
     </div>
-
-    @if (p.metaFechaHora) {
-      <div class="px-3.5 py-2 rounded-control bg-estado-avisoSuave border border-estado-aviso/30 text-estado-aviso text-xs font-semibold flex items-center justify-between">
-        <span>Meta horaria configurada</span>
-        <span>{{ formatFechaHora(p.metaFechaHora) }}</span>
-      </div>
-    }
 
     <div class="space-y-3">
       @for (item of p.items; track item.id) {
@@ -46,15 +43,12 @@
               <span>Listo en planta: <strong class="text-estado-exito">{{ formatNum(item.listoEnPlanta) }}</strong></span>
               <span>Pendiente: <strong>{{ formatNum(item.pendienteFabricar) }}</strong></span>
             </div>
-            @if (item.metaCantidad) {
-              <span
-                class="font-semibold"
-                [class]="item.fabricado >= item.metaCantidad ? 'text-estado-exito' : 'text-estado-aviso'"
-              >
-                Meta: {{ formatNum(item.metaCantidad) }}
-              </span>
+            @if (item.fabricadoHoy > 0) {
+              <span class="font-semibold text-marca-acento">Hoy: +{{ formatNum(item.fabricadoHoy) }}</span>
             }
           </div>
+
+          <app-objetivo-hoy [objetivo]="item.objetivoHoy" />
         </div>
       }
     </div>
@@ -75,7 +69,24 @@
         }
       </div>
       <div class="flex items-center gap-2">
-        @if (p.estado.nombre !== 'DESPACHADO' && p.estado.nombre !== 'CANCELADO') {
+        @if (
+          p.estado.nombre !== 'DESPACHADO' &&
+          p.estado.nombre !== 'CANCELADO' &&
+          auth.tienePermiso('GESTIONAR_PEDIDOS')
+        ) {
+          <button
+            type="button"
+            (click)="definirObjetivo.emit(p)"
+            class="px-3.5 py-1.5 rounded-control bg-estado-avisoSuave border border-estado-aviso/35 text-estado-aviso hover:opacity-90 text-xs font-bold transition"
+          >
+            Objetivo hoy
+          </button>
+        }
+        @if (
+          p.estado.nombre !== 'DESPACHADO' &&
+          p.estado.nombre !== 'CANCELADO' &&
+          auth.tienePermiso('REGISTRAR_DESPACHOS')
+        ) {
           <button
             type="button"
             (click)="despachar.emit(p)"
@@ -84,13 +95,15 @@
             Registrar despacho
           </button>
         }
-        <button
-          type="button"
-          (click)="editar.emit(p)"
-          class="px-3.5 py-1.5 rounded-control border border-ui-bordeFuerte bg-ui-tarjeta hover:bg-ui-sutil text-marca-acento text-xs font-semibold"
-        >
-          Editar
-        </button>
+        @if (auth.tienePermiso('GESTIONAR_PEDIDOS')) {
+          <button
+            type="button"
+            (click)="editar.emit(p)"
+            class="px-3.5 py-1.5 rounded-control border border-ui-bordeFuerte bg-ui-tarjeta hover:bg-ui-sutil text-marca-acento text-xs font-semibold"
+          >
+            Editar
+          </button>
+        }
         <a
           [routerLink]="['/pedidos', p.id]"
           class="px-3.5 py-1.5 rounded-control bg-marca-acento hover:bg-marca-acentoHover text-white text-xs font-semibold"

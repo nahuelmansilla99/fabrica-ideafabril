@@ -7,6 +7,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ROLES_BASE } from '../../common/constants/dominio.constants';
+import { CATALOGO_PERMISOS, PERMISOS } from '../../common/constants/permisos.constants';
 import { Rol, Usuario } from '../../database/entities';
 import { ActualizarRolDto, CrearRolDto } from './dto/rol.dto';
 
@@ -18,6 +19,10 @@ export class RolesService {
     @InjectRepository(Usuario)
     private readonly usuarioRepo: Repository<Usuario>,
   ) {}
+
+  obtenerCatalogoPermisos() {
+    return CATALOGO_PERMISOS;
+  }
 
   async listar(incluirInactivos = false): Promise<Rol[]> {
     return this.rolRepo.find({
@@ -32,9 +37,11 @@ export class RolesService {
     if (existente) {
       throw new ConflictException(`Ya existe un rol con el nombre "${nombre}".`);
     }
+    const permisosUnicos = [...new Set(dto.permisos ?? [])];
     const rol = this.rolRepo.create({
       nombre,
       descripcion: dto.descripcion?.trim() || null,
+      permisos: permisosUnicos,
       activo: true,
     });
     return this.rolRepo.save(rol);
@@ -48,6 +55,9 @@ export class RolesService {
 
     if (dto.nombre !== undefined) {
       const nombre = dto.nombre.trim().toUpperCase();
+      if (rol.nombre === ROLES_BASE.SYSADMIN && nombre !== ROLES_BASE.SYSADMIN) {
+        throw new BadRequestException('No se puede renombrar el rol SYSADMIN.');
+      }
       const duplicado = await this.rolRepo.findOne({ where: { nombre } });
       if (duplicado && duplicado.id !== id) {
         throw new ConflictException(`Ya existe otro rol con el nombre "${nombre}".`);
@@ -57,6 +67,19 @@ export class RolesService {
 
     if (dto.descripcion !== undefined) {
       rol.descripcion = dto.descripcion?.trim() || null;
+    }
+
+    if (dto.permisos !== undefined) {
+      const permisosUnicos = [...new Set(dto.permisos)];
+      if (
+        rol.nombre === ROLES_BASE.SYSADMIN &&
+        !permisosUnicos.includes(PERMISOS.ADMINISTRAR_SISTEMA)
+      ) {
+        throw new BadRequestException(
+          'El rol SYSADMIN debe conservar siempre el permiso ADMINISTRAR_SISTEMA.',
+        );
+      }
+      rol.permisos = permisosUnicos;
     }
 
     if (dto.activo !== undefined) {

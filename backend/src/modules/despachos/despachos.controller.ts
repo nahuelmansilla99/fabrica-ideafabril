@@ -7,8 +7,8 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { ROLES_BASE } from '../../common/constants/dominio.constants';
-import { Roles } from '../../common/decorators/roles.decorator';
+import { PERMISOS } from '../../common/constants/permisos.constants';
+import { Permisos } from '../../common/decorators/permisos.decorator';
 import { UsuarioActual } from '../../common/decorators/usuario-actual.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -22,19 +22,19 @@ export class DespachosController {
   constructor(private readonly despachosService: DespachosService) {}
 
   @Post()
-  @Roles(ROLES_BASE.SYSADMIN, ROLES_BASE.ADMIN)
+  @Permisos(PERMISOS.REGISTRAR_DESPACHOS)
   registrar(@Body() dto: CrearDespachoDto, @UsuarioActual() usuario: UsuarioSesion) {
     return this.despachosService.registrar(dto, usuario.id);
   }
 
   @Patch(':id/anular')
-  @Roles(ROLES_BASE.SYSADMIN, ROLES_BASE.ADMIN)
+  @Permisos(PERMISOS.REGISTRAR_DESPACHOS)
   anular(@Param('id', ParseUUIDPipe) id: string) {
     return this.despachosService.anular(id);
   }
 
   @Patch(':id/reactivar')
-  @Roles(ROLES_BASE.SYSADMIN)
+  @Permisos(PERMISOS.ADMINISTRAR_SISTEMA)
   reactivar(@Param('id', ParseUUIDPipe) id: string) {
     return this.despachosService.reactivar(id);
   }

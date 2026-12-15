@@ -7,7 +7,10 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import * as argon2 from 'argon2';
 import { Repository } from 'typeorm';
-import { ROLES_BASE } from '../../common/constants/dominio.constants';
+import {
+  rolRequiereLogin,
+  rolRequierePin,
+} from '../../common/constants/permisos.constants';
 import { Rol, Usuario } from '../../database/entities';
 import { ActualizarUsuarioDto, CrearUsuarioDto } from './dto/usuario.dto';
 
@@ -34,16 +37,17 @@ export class UsuariosService {
       .innerJoinAndSelect('u.rol', 'rol')
       .where('u.activo = true')
       .andWhere('rol.activo = true')
-      .andWhere('rol.nombre != :estacion', { estacion: ROLES_BASE.ESTACION_PLANTA })
       .andWhere('u.pinHash IS NOT NULL')
       .orderBy('u.nombre', 'ASC')
       .getMany();
 
-    return usuarios.map((u) => ({
-      id: u.id,
-      nombre: u.nombre,
-      rolNombre: u.rol.nombre,
-    }));
+    return usuarios
+      .filter((u) => rolRequierePin(u.rol?.permisos ?? []))
+      .map((u) => ({
+        id: u.id,
+        nombre: u.nombre,
+        rolNombre: u.rol.nombre,
+      }));
   }
 
   async crear(dto: CrearUsuarioDto): Promise<Usuario> {
@@ -52,22 +56,20 @@ export class UsuariosService {
       throw new BadRequestException('El rol seleccionado no existe o está inactivo.');
     }
 
+    const permisosRol = rol.permisos ?? [];
     const usuarioNormalizado = dto.usuario?.trim() || null;
-    const esEstacionPlanta = rol.nombre === ROLES_BASE.ESTACION_PLANTA;
-    const requiereCredencialesLogin =
-      rol.nombre === ROLES_BASE.SYSADMIN ||
-      rol.nombre === ROLES_BASE.ADMIN ||
-      esEstacionPlanta;
+    const necesitaLogin = rolRequiereLogin(permisosRol);
+    const necesitaPin = rolRequierePin(permisosRol);
 
-    if (requiereCredencialesLogin && (!usuarioNormalizado || !dto.password)) {
+    if (necesitaLogin && (!usuarioNormalizado || !dto.password)) {
       throw new BadRequestException(
-        `Los usuarios con rol ${rol.nombre} requieren nombre de usuario y contraseña.`,
+        `El rol ${rol.nombre} requiere nombre de usuario y contraseña para iniciar sesión.`,
       );
     }
 
-    if (!esEstacionPlanta && !dto.pin) {
+    if (necesitaPin && !dto.pin) {
       throw new BadRequestException(
-        `Los usuarios con rol ${rol.nombre} requieren un PIN numérico de 4 a 6 dígitos.`,
+        `El rol ${rol.nombre} requiere un PIN numérico de 4 a 6 dígitos para cargar avances en planta.`,
       );
     }
 
@@ -83,9 +85,9 @@ export class UsuariosService {
 
     const entidad = this.usuarioRepo.create({
       nombre: dto.nombre.trim(),
-      usuario: usuarioNormalizado,
-      passwordHash: dto.password ? await argon2.hash(dto.password) : null,
-      pinHash: esEstacionPlanta ? null : await argon2.hash(dto.pin!),
+      usuario: necesitaLogin ? usuarioNormalizado : null,
+      passwordHash: necesitaLogin && dto.password ? await argon2.hash(dto.password) : null,
+      pinHash: necesitaPin && dto.pin ? await argon2.hash(dto.pin) : null,
       rolId: rol.id,
       activo: true,
     });

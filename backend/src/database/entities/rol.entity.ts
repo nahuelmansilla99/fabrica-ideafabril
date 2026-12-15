@@ -19,6 +19,9 @@ export class Rol {
   @Column({ type: 'varchar', length: 255, nullable: true })
   descripcion!: string | null;
 
+  @Column({ type: 'jsonb', default: () => "'[]'::jsonb" })
+  permisos!: string[];
+
   @Column({ type: 'boolean', default: true })
   activo!: boolean;
 

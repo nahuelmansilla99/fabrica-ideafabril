@@ -13,6 +13,7 @@ import {
 } from '../database/entities';
 import { EsquemaInicial1734000000000 } from '../database/migrations/1734000000000-EsquemaInicial';
 import { PinHashNullableParaEstacion1734100000000 } from '../database/migrations/1734100000000-PinHashNullableParaEstacion';
+import { PermisosRolesYObjetivosDiarios1734200000000 } from '../database/migrations/1734200000000-PermisosRolesYObjetivosDiarios';
 
 export const ENTIDADES = [
   Rol,
@@ -29,6 +30,7 @@ export const ENTIDADES = [
 export const MIGRACIONES = [
   EsquemaInicial1734000000000,
   PinHashNullableParaEstacion1734100000000,
+  PermisosRolesYObjetivosDiarios1734200000000,
 ];
 
 export function buildTypeOrmOptions(): DataSourceOptions {

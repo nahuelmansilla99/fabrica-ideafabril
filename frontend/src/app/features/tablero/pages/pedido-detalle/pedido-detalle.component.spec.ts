@@ -28,7 +28,12 @@ describe('PedidoDetalleComponent', () => {
         { provide: ApiService, useValue: { obtenerPedido: obtenerPedidoSpy } },
         {
           provide: AuthService,
-          useValue: { usuario: signal(null), esSysadmin: signal(true), logout: jest.fn() },
+          useValue: {
+            usuario: signal(null),
+            esSysadmin: signal(true),
+            tienePermiso: () => true,
+            logout: jest.fn(),
+          },
         },
         {
           provide: RelojService,

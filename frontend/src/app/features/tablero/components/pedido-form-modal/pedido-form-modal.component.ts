@@ -20,6 +20,7 @@ import {
   EstadoDto,
   PedidoResumenDto,
   ProductoDto,
+  TipoMetaPedido,
 } from '../../../../core/models/api.models';
 import { ApiService } from '../../../../core/services/api.service';
 import { AlertaBannerComponent } from '../../../../shared/components/alerta-banner/alerta-banner.component';
@@ -62,8 +63,8 @@ export class PedidoFormModalComponent {
     estadoId: [''],
     fechaInicio: ['', [Validators.required]],
     fechaEntrega: ['', [Validators.required]],
-    usarMeta: [false],
-    metaFechaHoraLocal: [''],
+    metaTipo: ['' as '' | TipoMetaPedido],
+    metaFecha: [''],
     observaciones: [''],
     items: this.fb.array<ItemPedidoFormGroup>([]),
   });
@@ -117,19 +118,22 @@ export class PedidoFormModalComponent {
       return;
     }
 
+    const metaTipo: TipoMetaPedido | null = raw.metaTipo ? raw.metaTipo : null;
+    const metaFecha = metaTipo === 'HOY' ? raw.metaFecha || this.fechaHoyLocalInput() : null;
+
+    if (metaTipo === 'HOY' && raw.items.every((i) => !i.metaCantidad || Number(i.metaCantidad) <= 0)) {
+      this.error.set('Indicá el objetivo de tapas del día en al menos uno de los productos.');
+      return;
+    }
+
     this.error.set(null);
     this.guardando.set(true);
     try {
-      const metaISO =
-        raw.usarMeta && raw.metaFechaHoraLocal
-          ? new Date(raw.metaFechaHoraLocal).toISOString()
-          : null;
-
       const items = raw.items.map((i) => ({
         ...(i.id ? { id: i.id } : {}),
         productoId: i.productoId,
         cantidadPedida: Number(i.cantidadPedida),
-        metaCantidad: i.metaCantidad ? Number(i.metaCantidad) : null,
+        metaCantidad: metaTipo === 'HOY' && i.metaCantidad ? Number(i.metaCantidad) : null,
       }));
 
       const editando = this.pedido();
@@ -139,7 +143,8 @@ export class PedidoFormModalComponent {
           estadoId: raw.estadoId || undefined,
           fechaInicio: raw.fechaInicio,
           fechaEntrega: raw.fechaEntrega,
-          metaFechaHora: metaISO,
+          metaTipo,
+          metaFecha,
           observaciones: raw.observaciones || null,
           items,
         });
@@ -148,7 +153,8 @@ export class PedidoFormModalComponent {
           clienteId: raw.clienteId,
           fechaInicio: raw.fechaInicio,
           fechaEntrega: raw.fechaEntrega,
-          metaFechaHora: metaISO,
+          metaTipo,
+          metaFecha,
           observaciones: raw.observaciones || null,
           items,
         });
@@ -164,18 +170,16 @@ export class PedidoFormModalComponent {
   private inicializarFormulario(ped: PedidoResumenDto | null): void {
     this.error.set(null);
     this.itemsArray.clear();
+    const hoy = this.fechaHoyLocalInput();
 
     if (ped) {
-      const tieneMeta = Boolean(ped.metaFechaHora) || ped.items.some((i) => i.metaCantidad !== null);
       this.form.patchValue({
         clienteId: ped.cliente.id,
         estadoId: ped.estado.id,
         fechaInicio: ped.fechaInicio.slice(0, 10),
         fechaEntrega: ped.fechaEntrega.slice(0, 10),
-        usarMeta: tieneMeta,
-        metaFechaHoraLocal: ped.metaFechaHora
-          ? this.fechaHoraLocalInput(new Date(ped.metaFechaHora))
-          : '',
+        metaTipo: ped.metaTipo ?? '',
+        metaFecha: ped.metaFecha ? ped.metaFecha.slice(0, 10) : hoy,
         observaciones: ped.observaciones ?? '',
       });
       for (const item of ped.items) {
@@ -187,14 +191,13 @@ export class PedidoFormModalComponent {
         });
       }
     } else {
-      const hoy = this.fechaHoyLocalInput();
       this.form.patchValue({
         clienteId: this.clientes()[0]?.id ?? '',
         estadoId: '',
         fechaInicio: hoy,
         fechaEntrega: hoy,
-        usarMeta: false,
-        metaFechaHoraLocal: '',
+        metaTipo: '',
+        metaFecha: hoy,
         observaciones: '',
       });
       this.agregarLinea({ productoId: this.productos()[0]?.id ?? '', cantidadPedida: 1000 });
@@ -204,9 +207,5 @@ export class PedidoFormModalComponent {
   private fechaHoyLocalInput(): string {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  }
-
-  private fechaHoraLocalInput(date: Date): string {
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}T${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
   }
 }

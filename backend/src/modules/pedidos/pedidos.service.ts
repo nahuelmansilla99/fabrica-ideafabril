@@ -6,7 +6,11 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { ESTADOS_BASE } from '../../common/constants/dominio.constants';
-import { diferenciaDiasISO, fechaHoyArgentinaISO } from '../../common/utils/fechas.util';
+import {
+  contarDiasHabilesInclusive,
+  diferenciaDiasISO,
+  fechaHoyArgentinaISO,
+} from '../../common/utils/fechas.util';
 import {
   Cliente,
   Estado,
@@ -15,7 +19,7 @@ import {
   Producto,
 } from '../../database/entities';
 import { EventosService } from '../eventos/eventos.service';
-import { ActualizarPedidoDto, CrearPedidoDto } from './dto/pedido.dto';
+import { ActualizarPedidoDto, CrearPedidoDto, TipoMetaPedido } from './dto/pedido.dto';
 
 export type TipoAlertaPedido =
   | 'VENCIDO'
@@ -28,6 +32,16 @@ export type TipoAlertaPedido =
   | 'DESPACHADO'
   | 'CANCELADO';
 
+export interface ObjetivoHoyItemDto {
+  tipo: TipoMetaPedido;
+  fecha: string;
+  cantidadObjetivo: number;
+  fabricadoHoy: number;
+  faltanteHoy: number;
+  cumplido: boolean;
+  diasHabilesRestantes: number | null;
+}
+
 export interface PedidoItemResumen {
   id: string;
   productoId: string;
@@ -36,12 +50,14 @@ export interface PedidoItemResumen {
   cantidadPedida: number;
   metaCantidad: number | null;
   fabricado: number;
+  fabricadoHoy: number;
   despachado: number;
   listoEnPlanta: number;
   pendienteFabricar: number;
   porcentajeFabricado: number;
   porcentajeDespachado: number;
   ultimoAvanceEn: string | null;
+  objetivoHoy: ObjetivoHoyItemDto | null;
 }
 
 export interface PedidoResumenDto {
@@ -52,7 +68,8 @@ export interface PedidoResumenDto {
   creadoPor: { id: string; nombre: string };
   fechaInicio: string;
   fechaEntrega: string;
-  metaFechaHora: string | null;
+  metaTipo: TipoMetaPedido | null;
+  metaFecha: string | null;
   observaciones: string | null;
   activo: boolean;
   creadoEn: string;
@@ -61,6 +78,7 @@ export interface PedidoResumenDto {
   resumen: {
     totalPedido: number;
     totalFabricado: number;
+    totalFabricadoHoy: number;
     totalDespachado: number;
     totalListoEnPlanta: number;
     totalPendienteFabricar: number;
@@ -68,6 +86,7 @@ export interface PedidoResumenDto {
     porcentajeDespachado: number;
     diasRestantes: number;
     ultimoAvanceEn: string | null;
+    objetivoHoy: ObjetivoHoyItemDto | null;
     alerta: TipoAlertaPedido;
     etiquetaAlerta: string;
     motivoAlerta: string | null;
@@ -129,7 +148,10 @@ export class PedidosService {
 
     return pedidos
       .map((p) => this.mapearPedidoResumen(p, hoyISO))
-      .sort((a, b) => this.pesoOrden(a) - this.pesoOrden(b) || a.fechaEntrega.localeCompare(b.fechaEntrega));
+      .sort(
+        (a, b) =>
+          this.pesoOrden(a) - this.pesoOrden(b) || a.fechaEntrega.localeCompare(b.fechaEntrega),
+      );
   }
 
   async obtenerDetalle(id: string) {
@@ -196,13 +218,19 @@ export class PedidosService {
 
   async crear(dto: CrearPedidoDto, usuarioId: string): Promise<PedidoResumenDto> {
     if (dto.fechaEntrega < dto.fechaInicio) {
-      throw new BadRequestException('La fecha de entrega no puede ser anterior a la fecha de inicio.');
+      throw new BadRequestException(
+        'La fecha de entrega no puede ser anterior a la fecha de inicio.',
+      );
     }
 
     const productoIdsUnicos = new Set(dto.items.map((i) => i.productoId));
     if (productoIdsUnicos.size !== dto.items.length) {
       throw new BadRequestException('No podés repetir el mismo producto dentro del mismo pedido.');
     }
+
+    const hoyISO = fechaHoyArgentinaISO();
+    const metaTipo = dto.metaTipo ?? null;
+    const metaFecha = metaTipo === 'HOY' ? (dto.metaFecha?.slice(0, 10) ?? hoyISO) : null;
 
     const pedidoId = await this.dataSource.transaction(async (manager) => {
       const cliente = await manager.findOne(Cliente, {
@@ -216,7 +244,9 @@ export class PedidosService {
         where: { id: In([...productoIdsUnicos]), activo: true },
       });
       if (productos.length !== productoIdsUnicos.size) {
-        throw new BadRequestException('Alguno de los productos seleccionados no existe o está inactivo.');
+        throw new BadRequestException(
+          'Alguno de los productos seleccionados no existe o está inactivo.',
+        );
       }
 
       const estadoAbierto = await manager.findOne(Estado, {
@@ -238,7 +268,8 @@ export class PedidosService {
         estadoId: estadoAbierto.id,
         fechaInicio: dto.fechaInicio.slice(0, 10),
         fechaEntrega: dto.fechaEntrega.slice(0, 10),
-        metaFechaHora: dto.metaFechaHora ? new Date(dto.metaFechaHora) : null,
+        metaTipo,
+        metaFecha,
         observaciones: dto.observaciones?.trim() || null,
         activo: true,
       });
@@ -249,7 +280,7 @@ export class PedidosService {
           pedidoId: guardado.id,
           productoId: i.productoId,
           cantidadPedida: i.cantidadPedida,
-          metaCantidad: i.metaCantidad ?? null,
+          metaCantidad: metaTipo === 'HOY' ? (i.metaCantidad ?? null) : null,
           activo: true,
         }),
       );
@@ -259,11 +290,12 @@ export class PedidosService {
     });
 
     this.eventosService.emitir('pedido_creado', pedidoId);
-    const detalle = await this.obtenerDetalle(pedidoId);
-    return detalle;
+    return this.obtenerDetalle(pedidoId);
   }
 
   async actualizar(id: string, dto: ActualizarPedidoDto): Promise<PedidoResumenDto> {
+    const hoyISO = fechaHoyArgentinaISO();
+
     await this.dataSource.transaction(async (manager) => {
       const pedido = await manager.findOne(Pedido, {
         where: { id },
@@ -276,7 +308,9 @@ export class PedidosService {
       const fechaInicio = dto.fechaInicio ? dto.fechaInicio.slice(0, 10) : pedido.fechaInicio;
       const fechaEntrega = dto.fechaEntrega ? dto.fechaEntrega.slice(0, 10) : pedido.fechaEntrega;
       if (fechaEntrega < fechaInicio) {
-        throw new BadRequestException('La fecha de entrega no puede ser anterior a la fecha de inicio.');
+        throw new BadRequestException(
+          'La fecha de entrega no puede ser anterior a la fecha de inicio.',
+        );
       }
 
       if (dto.clienteId !== undefined) {
@@ -302,9 +336,17 @@ export class PedidosService {
       pedido.fechaInicio = fechaInicio;
       pedido.fechaEntrega = fechaEntrega;
 
-      if (dto.metaFechaHora !== undefined) {
-        pedido.metaFechaHora = dto.metaFechaHora ? new Date(dto.metaFechaHora) : null;
+      if (dto.metaTipo !== undefined) {
+        pedido.metaTipo = dto.metaTipo;
+        if (dto.metaTipo === 'HOY') {
+          pedido.metaFecha = dto.metaFecha ? dto.metaFecha.slice(0, 10) : hoyISO;
+        } else {
+          pedido.metaFecha = null;
+        }
+      } else if (dto.metaFecha !== undefined) {
+        pedido.metaFecha = dto.metaFecha ? dto.metaFecha.slice(0, 10) : null;
       }
+
       if (dto.observaciones !== undefined) {
         pedido.observaciones = dto.observaciones?.trim() || null;
       }
@@ -317,25 +359,30 @@ export class PedidosService {
       if (dto.items) {
         const productoIdsUnicos = new Set(dto.items.map((i) => i.productoId));
         if (productoIdsUnicos.size !== dto.items.length) {
-          throw new BadRequestException('No podés repetir el mismo producto dentro del mismo pedido.');
+          throw new BadRequestException(
+            'No podés repetir el mismo producto dentro del mismo pedido.',
+          );
         }
 
         const productos = await manager.find(Producto, {
           where: { id: In([...productoIdsUnicos]), activo: true },
         });
         if (productos.length !== productoIdsUnicos.size) {
-          throw new BadRequestException('Alguno de los productos seleccionados no existe o está inactivo.');
+          throw new BadRequestException(
+            'Alguno de los productos seleccionados no existe o está inactivo.',
+          );
         }
 
         const actualesPorId = new Map((pedido.items ?? []).map((it) => [it.id, it]));
         const idsConservados = new Set<string>();
+        const guardarMetaCantidad = pedido.metaTipo === 'HOY';
 
         for (const entrada of dto.items) {
           if (entrada.id && actualesPorId.has(entrada.id)) {
             const existente = actualesPorId.get(entrada.id)!;
             existente.productoId = entrada.productoId;
             existente.cantidadPedida = entrada.cantidadPedida;
-            existente.metaCantidad = entrada.metaCantidad ?? null;
+            existente.metaCantidad = guardarMetaCantidad ? (entrada.metaCantidad ?? null) : null;
             existente.activo = true;
             await manager.save(PedidoItem, existente);
             idsConservados.add(existente.id);
@@ -344,7 +391,7 @@ export class PedidosService {
               pedidoId: pedido.id,
               productoId: entrada.productoId,
               cantidadPedida: entrada.cantidadPedida,
-              metaCantidad: entrada.metaCantidad ?? null,
+              metaCantidad: guardarMetaCantidad ? (entrada.metaCantidad ?? null) : null,
               activo: true,
             });
             const guardado = await manager.save(PedidoItem, nuevo);
@@ -418,24 +465,73 @@ export class PedidosService {
         where: { nombre: nombreObjetivo, activo: true },
       });
       if (estadoNuevo) {
-        pedido.estadoId = estadoNuevo.id;
-        await manager.save(Pedido, pedido);
+        // IMPORTANTE: usar update() explícito para evitar que la relación cargada pedido.estado
+        // sobreescriba estado_id con el valor anterior en TypeORM.
+        await manager.update(Pedido, { id: pedido.id }, { estadoId: estadoNuevo.id });
       }
     }
   }
 
   private mapearPedidoResumen(pedido: Pedido, hoyISO: string): PedidoResumenDto {
     const itemsActivos = (pedido.items ?? []).filter((i) => i.activo);
+    const estadoNombre = pedido.estado?.nombre ?? ESTADOS_BASE.ABIERTO;
+    const cerrado =
+      estadoNombre === ESTADOS_BASE.DESPACHADO || estadoNombre === ESTADOS_BASE.CANCELADO;
+    const metaTipo = (pedido.metaTipo as TipoMetaPedido | null) ?? null;
+    const metaFecha = pedido.metaFecha ? pedido.metaFecha.slice(0, 10) : null;
+    const diasHabilesRestantes = contarDiasHabilesInclusive(hoyISO, pedido.fechaEntrega);
 
     const items: PedidoItemResumen[] = itemsActivos.map((item) => {
       const avancesActivos = (item.avances ?? []).filter((a) => a.activo);
       const despachosActivos = (item.despachos ?? []).filter((d) => d.activo);
       const fabricado = avancesActivos.reduce((acc, a) => acc + a.cantidad, 0);
       const despachado = despachosActivos.reduce((acc, d) => acc + d.cantidad, 0);
+
+      let fabricadoHoy = 0;
+      let fabricadoAntesDeHoy = 0;
+      for (const av of avancesActivos) {
+        const diaAvance = fechaHoyArgentinaISO(av.creadoEn);
+        if (diaAvance === hoyISO) {
+          fabricadoHoy += av.cantidad;
+        } else if (diaAvance < hoyISO) {
+          fabricadoAntesDeHoy += av.cantidad;
+        }
+      }
+
       const ultimoAvanceDate = avancesActivos.reduce<Date | null>(
         (max, a) => (!max || a.creadoEn > max ? a.creadoEn : max),
         null,
       );
+
+      let objetivoHoy: ObjetivoHoyItemDto | null = null;
+      if (!cerrado && metaTipo === 'HOY' && metaFecha === hoyISO && item.metaCantidad && item.metaCantidad > 0) {
+        const cantidadObjetivo = item.metaCantidad;
+        const faltanteHoy = Math.max(0, cantidadObjetivo - fabricadoHoy);
+        objetivoHoy = {
+          tipo: 'HOY',
+          fecha: hoyISO,
+          cantidadObjetivo,
+          fabricadoHoy,
+          faltanteHoy,
+          cumplido: fabricadoHoy >= cantidadObjetivo,
+          diasHabilesRestantes: null,
+        };
+      } else if (!cerrado && metaTipo === 'DIARIO_HABIL') {
+        const pendienteAntesDeHoy = Math.max(0, item.cantidadPedida - fabricadoAntesDeHoy);
+        if (pendienteAntesDeHoy > 0) {
+          const cantidadObjetivo = Math.ceil(pendienteAntesDeHoy / diasHabilesRestantes);
+          const faltanteHoy = Math.max(0, cantidadObjetivo - fabricadoHoy);
+          objetivoHoy = {
+            tipo: 'DIARIO_HABIL',
+            fecha: hoyISO,
+            cantidadObjetivo,
+            fabricadoHoy,
+            faltanteHoy,
+            cumplido: fabricadoHoy >= cantidadObjetivo,
+            diasHabilesRestantes,
+          };
+        }
+      }
 
       return {
         id: item.id,
@@ -445,6 +541,7 @@ export class PedidosService {
         cantidadPedida: item.cantidadPedida,
         metaCantidad: item.metaCantidad ?? null,
         fabricado,
+        fabricadoHoy,
         despachado,
         listoEnPlanta: Math.max(0, fabricado - despachado),
         pendienteFabricar: Math.max(0, item.cantidadPedida - fabricado),
@@ -457,14 +554,42 @@ export class PedidosService {
           Math.round((despachado / Math.max(1, item.cantidadPedida)) * 100),
         ),
         ultimoAvanceEn: ultimoAvanceDate ? ultimoAvanceDate.toISOString() : null,
+        objetivoHoy,
       };
     });
 
     const totalPedido = items.reduce((acc, i) => acc + i.cantidadPedida, 0);
     const totalFabricado = items.reduce((acc, i) => acc + i.fabricado, 0);
+    const totalFabricadoHoy = items.reduce((acc, i) => acc + i.fabricadoHoy, 0);
     const totalDespachado = items.reduce((acc, i) => acc + i.despachado, 0);
     const totalListoEnPlanta = items.reduce((acc, i) => acc + i.listoEnPlanta, 0);
     const totalPendienteFabricar = items.reduce((acc, i) => acc + i.pendienteFabricar, 0);
+
+    const itemsConObjetivo = items.filter((i) => i.objetivoHoy !== null);
+    let objetivoHoyResumen: ObjetivoHoyItemDto | null = null;
+    if (itemsConObjetivo.length > 0 && metaTipo) {
+      const cantidadObjetivo = itemsConObjetivo.reduce(
+        (acc, i) => acc + (i.objetivoHoy?.cantidadObjetivo ?? 0),
+        0,
+      );
+      const fabHoyObj = itemsConObjetivo.reduce(
+        (acc, i) => acc + (i.objetivoHoy?.fabricadoHoy ?? 0),
+        0,
+      );
+      const faltanteHoy = itemsConObjetivo.reduce(
+        (acc, i) => acc + (i.objetivoHoy?.faltanteHoy ?? 0),
+        0,
+      );
+      objetivoHoyResumen = {
+        tipo: metaTipo,
+        fecha: hoyISO,
+        cantidadObjetivo,
+        fabricadoHoy: fabHoyObj,
+        faltanteHoy,
+        cumplido: faltanteHoy === 0,
+        diasHabilesRestantes: metaTipo === 'DIARIO_HABIL' ? diasHabilesRestantes : null,
+      };
+    }
 
     const ultimoAvanceISO = items.reduce<string | null>(
       (max, i) => (i.ultimoAvanceEn && (!max || i.ultimoAvanceEn > max) ? i.ultimoAvanceEn : max),
@@ -477,7 +602,6 @@ export class PedidosService {
       : fechaHoyArgentinaISO(pedido.creadoEn);
     const diasSinActualizar = diferenciaDiasISO(referenciaActualizacion, hoyISO);
 
-    const estadoNombre = pedido.estado?.nombre ?? ESTADOS_BASE.ABIERTO;
     const alertaInfo = this.calcularAlerta(
       estadoNombre,
       diasRestantes,
@@ -493,7 +617,8 @@ export class PedidosService {
       creadoPor: { id: pedido.creadoPor.id, nombre: pedido.creadoPor.nombre },
       fechaInicio: pedido.fechaInicio,
       fechaEntrega: pedido.fechaEntrega,
-      metaFechaHora: pedido.metaFechaHora ? pedido.metaFechaHora.toISOString() : null,
+      metaTipo,
+      metaFecha,
       observaciones: pedido.observaciones,
       activo: pedido.activo,
       creadoEn: pedido.creadoEn.toISOString(),
@@ -502,6 +627,7 @@ export class PedidosService {
       resumen: {
         totalPedido,
         totalFabricado,
+        totalFabricadoHoy,
         totalDespachado,
         totalListoEnPlanta,
         totalPendienteFabricar,
@@ -515,6 +641,7 @@ export class PedidosService {
         ),
         diasRestantes,
         ultimoAvanceEn: ultimoAvanceISO,
+        objetivoHoy: objetivoHoyResumen,
         ...alertaInfo,
       },
     };

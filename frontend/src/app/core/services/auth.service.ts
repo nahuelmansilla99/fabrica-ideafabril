@@ -12,12 +12,47 @@ export class AuthService {
   readonly inicializado = signal<boolean>(false);
 
   readonly estaAutenticado = computed(() => this.usuario() !== null);
-  readonly esSysadmin = computed(() => this.usuario()?.rolNombre === 'SYSADMIN');
-  readonly esEstacionPlanta = computed(() => this.usuario()?.rolNombre === 'ESTACION_PLANTA');
-  readonly esAdminOSysadmin = computed(() => {
-    const rol = this.usuario()?.rolNombre;
-    return rol === 'SYSADMIN' || rol === 'ADMIN';
+  readonly esSysadmin = computed(
+    () =>
+      this.usuario()?.rolNombre === 'SYSADMIN' ||
+      Boolean(this.usuario()?.permisos?.includes('ADMINISTRAR_SISTEMA')),
+  );
+  readonly esEstacionPlanta = computed(() => {
+    const u = this.usuario();
+    if (!u) return false;
+    const permisos = u.permisos ?? [];
+    const tieneOficina = permisos.some((p) =>
+      [
+        'VER_TABLERO',
+        'GESTIONAR_PEDIDOS',
+        'REGISTRAR_DESPACHOS',
+        'VER_REPORTES',
+        'GESTIONAR_CATALOGOS',
+        'ADMINISTRAR_SISTEMA',
+      ].includes(p),
+    );
+    return (
+      u.rolNombre === 'ESTACION_PLANTA' ||
+      (permisos.includes('ACCESO_ESTACION_PLANTA') && !tieneOficina)
+    );
   });
+  readonly esAdminOSysadmin = computed(() => {
+    const u = this.usuario();
+    if (!u) return false;
+    return (
+      u.rolNombre === 'SYSADMIN' ||
+      u.rolNombre === 'ADMIN' ||
+      Boolean(u.permisos?.includes('VER_TABLERO')) ||
+      Boolean(u.permisos?.includes('ADMINISTRAR_SISTEMA'))
+    );
+  });
+
+  tienePermiso(permiso: string): boolean {
+    const u = this.usuario();
+    if (!u) return false;
+    if (u.rolNombre === 'SYSADMIN') return true;
+    return (u.permisos ?? []).includes(permiso);
+  }
 
   async cargarSesion(): Promise<void> {
     try {

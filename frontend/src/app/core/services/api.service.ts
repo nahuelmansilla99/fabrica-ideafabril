@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import {
   ClienteDto,
+  DefinicionPermisoDto,
   EstadoDto,
   OperarioPlantaDto,
   PedidoDetalleDto,
@@ -10,6 +11,7 @@ import {
   ProductoDto,
   ReporteResumenDto,
   RolDto,
+  TipoMetaPedido,
   TvTableroDto,
   UsuarioDto,
 } from '../models/api.models';
@@ -45,7 +47,8 @@ export class ApiService {
     clienteId: string;
     fechaInicio: string;
     fechaEntrega: string;
-    metaFechaHora?: string | null;
+    metaTipo?: TipoMetaPedido | null;
+    metaFecha?: string | null;
     observaciones?: string | null;
     items: Array<{ productoId: string; cantidadPedida: number; metaCantidad?: number | null }>;
   }) {
@@ -59,7 +62,8 @@ export class ApiService {
       estadoId?: string;
       fechaInicio?: string;
       fechaEntrega?: string;
-      metaFechaHora?: string | null;
+      metaTipo?: TipoMetaPedido | null;
+      metaFecha?: string | null;
       observaciones?: string | null;
       activo?: boolean;
       items?: Array<{
@@ -194,18 +198,22 @@ export class ApiService {
   }
 
   // Roles y Estados
+  obtenerPermisosDisponibles() {
+    return firstValueFrom(this.http.get<DefinicionPermisoDto[]>('/api/roles/permisos-disponibles'));
+  }
+
   listarRoles(incluirInactivos = false) {
     const params = incluirInactivos ? new HttpParams().set('incluirInactivos', 'true') : undefined;
     return firstValueFrom(this.http.get<RolDto[]>('/api/roles', { params }));
   }
 
-  crearRol(payload: { nombre: string; descripcion?: string | null }) {
+  crearRol(payload: { nombre: string; descripcion?: string | null; permisos?: string[] }) {
     return firstValueFrom(this.http.post<RolDto>('/api/roles', payload));
   }
 
   actualizarRol(
     id: string,
-    payload: { nombre?: string; descripcion?: string | null; activo?: boolean },
+    payload: { nombre?: string; descripcion?: string | null; permisos?: string[]; activo?: boolean },
   ) {
     return firstValueFrom(this.http.patch<RolDto>(`/api/roles/${id}`, payload));
   }

@@ -10,8 +10,8 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ROLES_BASE } from '../../common/constants/dominio.constants';
-import { Roles } from '../../common/decorators/roles.decorator';
+import { PERMISOS } from '../../common/constants/permisos.constants';
+import { Permisos } from '../../common/decorators/permisos.decorator';
 import { UsuarioActual } from '../../common/decorators/usuario-actual.decorator';
 import { EstacionPlantaGuard } from '../../common/guards/estacion-planta.guard';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -32,21 +32,21 @@ export class UsuariosController {
 
   @Get()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(ROLES_BASE.SYSADMIN, ROLES_BASE.ADMIN)
+  @Permisos(PERMISOS.ADMINISTRAR_SISTEMA, PERMISOS.VER_REPORTES)
   listar(@Query('incluirInactivos') incluirInactivos?: string) {
     return this.usuariosService.listar(incluirInactivos === 'true');
   }
 
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(ROLES_BASE.SYSADMIN)
+  @Permisos(PERMISOS.ADMINISTRAR_SISTEMA)
   crear(@Body() dto: CrearUsuarioDto) {
     return this.usuariosService.crear(dto);
   }
 
   @Patch(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(ROLES_BASE.SYSADMIN)
+  @Permisos(PERMISOS.ADMINISTRAR_SISTEMA)
   actualizar(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ActualizarUsuarioDto,
@@ -57,7 +57,7 @@ export class UsuariosController {
 
   @Delete(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(ROLES_BASE.SYSADMIN)
+  @Permisos(PERMISOS.ADMINISTRAR_SISTEMA)
   desactivar(
     @Param('id', ParseUUIDPipe) id: string,
     @UsuarioActual() solicitante: UsuarioSesion,

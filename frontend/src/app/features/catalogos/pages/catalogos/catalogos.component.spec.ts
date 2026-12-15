@@ -33,7 +33,12 @@ describe('CatalogosComponent', () => {
         },
         {
           provide: AuthService,
-          useValue: { usuario: signal(null), esSysadmin: signal(false), logout: jest.fn() },
+          useValue: {
+            usuario: signal(null),
+            esSysadmin: signal(false),
+            tienePermiso: () => true,
+            logout: jest.fn(),
+          },
         },
         {
           provide: RelojService,

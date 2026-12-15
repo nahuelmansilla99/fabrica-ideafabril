@@ -22,6 +22,7 @@ describe('NavbarComponent', () => {
               rolNombre: 'SYSADMIN',
             }),
             esSysadmin: signal(true),
+            tienePermiso: () => true,
             logout: jest.fn().mockResolvedValue(undefined),
           },
         },

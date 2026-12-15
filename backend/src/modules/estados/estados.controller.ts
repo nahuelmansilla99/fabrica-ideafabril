@@ -10,8 +10,8 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ROLES_BASE } from '../../common/constants/dominio.constants';
-import { Roles } from '../../common/decorators/roles.decorator';
+import { PERMISOS } from '../../common/constants/permisos.constants';
+import { Permisos } from '../../common/decorators/permisos.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { ActualizarEstadoDto, CrearEstadoDto } from './dto/estado.dto';
@@ -23,25 +23,25 @@ export class EstadosController {
   constructor(private readonly estadosService: EstadosService) {}
 
   @Get()
-  @Roles(ROLES_BASE.SYSADMIN, ROLES_BASE.ADMIN)
+  @Permisos(PERMISOS.VER_TABLERO, PERMISOS.GESTIONAR_PEDIDOS, PERMISOS.ADMINISTRAR_SISTEMA)
   listar(@Query('incluirInactivos') incluirInactivos?: string) {
     return this.estadosService.listar(incluirInactivos === 'true');
   }
 
   @Post()
-  @Roles(ROLES_BASE.SYSADMIN)
+  @Permisos(PERMISOS.ADMINISTRAR_SISTEMA)
   crear(@Body() dto: CrearEstadoDto) {
     return this.estadosService.crear(dto);
   }
 
   @Patch(':id')
-  @Roles(ROLES_BASE.SYSADMIN)
+  @Permisos(PERMISOS.ADMINISTRAR_SISTEMA)
   actualizar(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ActualizarEstadoDto) {
     return this.estadosService.actualizar(id, dto);
   }
 
   @Delete(':id')
-  @Roles(ROLES_BASE.SYSADMIN)
+  @Permisos(PERMISOS.ADMINISTRAR_SISTEMA)
   desactivar(@Param('id', ParseUUIDPipe) id: string) {
     return this.estadosService.desactivar(id);
   }

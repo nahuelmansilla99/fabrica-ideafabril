@@ -4,6 +4,7 @@ import {
   IsArray,
   IsBoolean,
   IsDateString,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -11,6 +12,9 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+
+export const TIPOS_META = ['HOY', 'DIARIO_HABIL'] as const;
+export type TipoMetaPedido = (typeof TIPOS_META)[number];
 
 export class PedidoItemInputDto {
   @IsOptional()
@@ -25,8 +29,8 @@ export class PedidoItemInputDto {
   cantidadPedida!: number;
 
   @IsOptional()
-  @IsInt({ message: 'La meta de cantidad debe ser un número entero.' })
-  @Min(1, { message: 'La meta de cantidad debe ser mayor a 0.' })
+  @IsInt({ message: 'El objetivo de cantidad debe ser un número entero.' })
+  @Min(1, { message: 'El objetivo de cantidad debe ser mayor a 0.' })
   metaCantidad?: number | null;
 }
 
@@ -41,8 +45,12 @@ export class CrearPedidoDto {
   fechaEntrega!: string;
 
   @IsOptional()
-  @IsDateString({}, { message: 'Ingresá una fecha y hora de meta válida.' })
-  metaFechaHora?: string | null;
+  @IsIn(TIPOS_META, { message: 'El tipo de objetivo debe ser HOY o DIARIO_HABIL.' })
+  metaTipo?: TipoMetaPedido | null;
+
+  @IsOptional()
+  @IsDateString({}, { message: 'Ingresá una fecha válida para el objetivo (YYYY-MM-DD).' })
+  metaFecha?: string | null;
 
   @IsOptional()
   @IsString()
@@ -73,8 +81,12 @@ export class ActualizarPedidoDto {
   fechaEntrega?: string;
 
   @IsOptional()
+  @IsIn(TIPOS_META, { message: 'El tipo de objetivo debe ser HOY o DIARIO_HABIL.' })
+  metaTipo?: TipoMetaPedido | null;
+
+  @IsOptional()
   @IsDateString()
-  metaFechaHora?: string | null;
+  metaFecha?: string | null;
 
   @IsOptional()
   @IsString()

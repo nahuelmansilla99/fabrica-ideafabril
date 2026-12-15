@@ -1,0 +1,39 @@
+@if (objetivo(); as obj) {
+  @if (obj.cumplido) {
+    <div
+      class="px-3 py-1.5 rounded-control border text-xs font-bold flex items-center justify-between gap-2 tabular-nums"
+      [class]="
+        oscuro()
+          ? 'bg-estado-exito/25 border-tv-progreso/40 text-tv-progreso'
+          : 'bg-estado-exitoSuave border-estado-exito/30 text-estado-exito'
+      "
+    >
+      <span>
+        @if (obj.tipo === 'DIARIO_HABIL') {
+          Objetivo diario cumplido ({{ obj.diasHabilesRestantes }} d. hábiles)
+        } @else {
+          Objetivo de hoy cumplido
+        }
+      </span>
+      <span>{{ formatNum(obj.fabricadoHoy) }} / {{ formatNum(obj.cantidadObjetivo) }} hoy</span>
+    </div>
+  } @else {
+    <div
+      class="px-3 py-1.5 rounded-control border text-xs font-bold flex items-center justify-between gap-2 tabular-nums"
+      [class]="
+        oscuro()
+          ? 'bg-estado-aviso/25 border-estado-aviso/50 text-estado-avisoSuave'
+          : 'bg-estado-avisoSuave border-estado-aviso/35 text-estado-aviso'
+      "
+    >
+      <span>
+        @if (obj.tipo === 'DIARIO_HABIL') {
+          Objetivo diario ({{ obj.diasHabilesRestantes }} d. hábiles): {{ formatNum(obj.fabricadoHoy) }} / {{ formatNum(obj.cantidadObjetivo) }} hoy
+        } @else {
+          Objetivo de hoy: {{ formatNum(obj.fabricadoHoy) }} / {{ formatNum(obj.cantidadObjetivo) }} tapas
+        }
+      </span>
+      <span>Faltan {{ formatNum(obj.faltanteHoy) }}</span>
+    </div>
+  }
+}

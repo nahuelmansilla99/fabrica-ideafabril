@@ -1,10 +1,11 @@
 import { BadRequestException } from '@nestjs/common';
 import { Repository } from 'typeorm';
 import { ROLES_BASE } from '../../common/constants/dominio.constants';
+import { PERMISOS_POR_ROL_BASE } from '../../common/constants/permisos.constants';
 import { Rol, Usuario } from '../../database/entities';
 import { UsuariosService } from './usuarios.service';
 
-describe('UsuariosService (rol ESTACION_PLANTA)', () => {
+describe('UsuariosService (validación dinámica por permisos del rol)', () => {
   let service: UsuariosService;
   let rolRepo: { findOne: jest.Mock };
   let usuarioRepo: {
@@ -36,7 +37,10 @@ describe('UsuariosService (rol ESTACION_PLANTA)', () => {
         nombre: 'PC Centro Producción',
         usuario: 'planta',
         rolId: '22222222-2222-4222-8222-222222222222',
-        rol: { nombre: ROLES_BASE.ESTACION_PLANTA },
+        rol: {
+          nombre: ROLES_BASE.ESTACION_PLANTA,
+          permisos: PERMISOS_POR_ROL_BASE.ESTACION_PLANTA,
+        },
         activo: true,
       })),
     };
@@ -51,6 +55,7 @@ describe('UsuariosService (rol ESTACION_PLANTA)', () => {
     rolRepo.findOne.mockResolvedValue({
       id: '22222222-2222-4222-8222-222222222222',
       nombre: ROLES_BASE.ESTACION_PLANTA,
+      permisos: PERMISOS_POR_ROL_BASE.ESTACION_PLANTA,
       activo: true,
     });
 
@@ -69,10 +74,11 @@ describe('UsuariosService (rol ESTACION_PLANTA)', () => {
     );
   });
 
-  it('exige PIN al crear un operario de PRODUCCION', async () => {
+  it('exige PIN al crear un operario con permiso CARGAR_AVANCES_PLANTA', async () => {
     rolRepo.findOne.mockResolvedValue({
       id: '33333333-3333-4333-8333-333333333333',
       nombre: ROLES_BASE.PRODUCCION,
+      permisos: PERMISOS_POR_ROL_BASE.PRODUCCION,
       activo: true,
     });
 

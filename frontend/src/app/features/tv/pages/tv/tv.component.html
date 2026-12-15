@@ -55,10 +55,17 @@
               >
                 <div class="flex items-start justify-between gap-3">
                   <div>
-                    <div class="text-2xl font-extrabold text-white leading-tight">
-                      {{ pedido.cliente.nombre }}
+                    <div class="flex items-center gap-2.5 flex-wrap">
+                      <div class="text-2xl font-extrabold text-white leading-tight">
+                        {{ pedido.cliente.nombre }}
+                      </div>
+                      <app-badge-plazo
+                        [diasRestantes]="pedido.resumen.diasRestantes"
+                        [despachado]="pedido.estado.nombre === 'DESPACHADO'"
+                        [oscuro]="true"
+                      />
                     </div>
-                    <div class="text-sm text-tv-textoSuave font-mono">{{ pedido.codigo }}</div>
+                    <div class="text-sm text-tv-textoSuave font-mono mt-0.5">{{ pedido.codigo }}</div>
                   </div>
                   <app-badge-alerta
                     [alerta]="pedido.resumen.alerta"
@@ -66,12 +73,6 @@
                     [oscuro]="true"
                   />
                 </div>
-
-                @if (pedido.metaFechaHora) {
-                  <div class="px-3.5 py-2 rounded-control bg-estado-aviso/20 border border-estado-aviso/40 text-estado-avisoSuave text-sm font-semibold">
-                    Meta: {{ formatFechaHora(pedido.metaFechaHora) }}
-                  </div>
-                }
 
                 <div class="space-y-3">
                   @for (item of pedido.items; track item.id) {
@@ -91,6 +92,7 @@
                         <span>Pendiente: {{ formatNum(item.pendienteFabricar) }}</span>
                         <span>Despachado: {{ formatNum(item.despachado) }}</span>
                       </div>
+                      <app-objetivo-hoy [objetivo]="item.objetivoHoy" [oscuro]="true" />
                     </div>
                   }
                 </div>

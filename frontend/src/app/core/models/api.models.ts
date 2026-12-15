@@ -1,7 +1,15 @@
+export interface DefinicionPermisoDto {
+  codigo: string;
+  etiqueta: string;
+  descripcion: string;
+  categoria: 'Oficina' | 'Planta' | 'Sistemas';
+}
+
 export interface RolDto {
   id: string;
   nombre: string;
   descripcion: string | null;
+  permisos: string[];
   activo: boolean;
   creadoEn: string;
 }
@@ -20,6 +28,7 @@ export interface UsuarioSesion {
   usuario: string | null;
   rolId: string;
   rolNombre: string;
+  permisos: string[];
 }
 
 export interface UsuarioDto {
@@ -65,6 +74,18 @@ export type TipoAlertaPedido =
   | 'DESPACHADO'
   | 'CANCELADO';
 
+export type TipoMetaPedido = 'HOY' | 'DIARIO_HABIL';
+
+export interface ObjetivoHoyItemDto {
+  tipo: TipoMetaPedido;
+  fecha: string;
+  cantidadObjetivo: number;
+  fabricadoHoy: number;
+  faltanteHoy: number;
+  cumplido: boolean;
+  diasHabilesRestantes: number | null;
+}
+
 export interface PedidoItemResumen {
   id: string;
   productoId: string;
@@ -73,12 +94,14 @@ export interface PedidoItemResumen {
   cantidadPedida: number;
   metaCantidad: number | null;
   fabricado: number;
+  fabricadoHoy: number;
   despachado: number;
   listoEnPlanta: number;
   pendienteFabricar: number;
   porcentajeFabricado: number;
   porcentajeDespachado: number;
   ultimoAvanceEn: string | null;
+  objetivoHoy: ObjetivoHoyItemDto | null;
 }
 
 export interface PedidoResumenDto {
@@ -89,7 +112,8 @@ export interface PedidoResumenDto {
   creadoPor: { id: string; nombre: string };
   fechaInicio: string;
   fechaEntrega: string;
-  metaFechaHora: string | null;
+  metaTipo: TipoMetaPedido | null;
+  metaFecha: string | null;
   observaciones: string | null;
   activo: boolean;
   creadoEn: string;
@@ -98,6 +122,7 @@ export interface PedidoResumenDto {
   resumen: {
     totalPedido: number;
     totalFabricado: number;
+    totalFabricadoHoy: number;
     totalDespachado: number;
     totalListoEnPlanta: number;
     totalPendienteFabricar: number;
@@ -105,6 +130,7 @@ export interface PedidoResumenDto {
     porcentajeDespachado: number;
     diasRestantes: number;
     ultimoAvanceEn: string | null;
+    objetivoHoy: ObjetivoHoyItemDto | null;
     alerta: TipoAlertaPedido;
     etiquetaAlerta: string;
     motivoAlerta: string | null;

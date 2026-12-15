@@ -10,8 +10,8 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ROLES_BASE } from '../../common/constants/dominio.constants';
-import { Roles } from '../../common/decorators/roles.decorator';
+import { PERMISOS } from '../../common/constants/permisos.constants';
+import { Permisos } from '../../common/decorators/permisos.decorator';
 import { UsuarioActual } from '../../common/decorators/usuario-actual.decorator';
 import { EstacionPlantaGuard } from '../../common/guards/estacion-planta.guard';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -32,7 +32,7 @@ export class PedidosController {
 
   @Get()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(ROLES_BASE.SYSADMIN, ROLES_BASE.ADMIN)
+  @Permisos(PERMISOS.VER_TABLERO, PERMISOS.GESTIONAR_PEDIDOS)
   listar(
     @Query('clienteId') clienteId?: string,
     @Query('productoId') productoId?: string,
@@ -49,28 +49,28 @@ export class PedidosController {
 
   @Get(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(ROLES_BASE.SYSADMIN, ROLES_BASE.ADMIN)
+  @Permisos(PERMISOS.VER_TABLERO, PERMISOS.GESTIONAR_PEDIDOS)
   obtenerDetalle(@Param('id', ParseUUIDPipe) id: string) {
     return this.pedidosService.obtenerDetalle(id);
   }
 
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(ROLES_BASE.SYSADMIN, ROLES_BASE.ADMIN)
+  @Permisos(PERMISOS.GESTIONAR_PEDIDOS)
   crear(@Body() dto: CrearPedidoDto, @UsuarioActual() usuario: UsuarioSesion) {
     return this.pedidosService.crear(dto, usuario.id);
   }
 
   @Patch(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(ROLES_BASE.SYSADMIN, ROLES_BASE.ADMIN)
+  @Permisos(PERMISOS.GESTIONAR_PEDIDOS)
   actualizar(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ActualizarPedidoDto) {
     return this.pedidosService.actualizar(id, dto);
   }
 
   @Delete(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(ROLES_BASE.SYSADMIN, ROLES_BASE.ADMIN)
+  @Permisos(PERMISOS.GESTIONAR_PEDIDOS)
   desactivar(@Param('id', ParseUUIDPipe) id: string) {
     return this.pedidosService.desactivar(id);
   }

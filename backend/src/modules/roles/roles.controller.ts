@@ -10,8 +10,8 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ROLES_BASE } from '../../common/constants/dominio.constants';
-import { Roles } from '../../common/decorators/roles.decorator';
+import { PERMISOS } from '../../common/constants/permisos.constants';
+import { Permisos } from '../../common/decorators/permisos.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { ActualizarRolDto, CrearRolDto } from './dto/rol.dto';
@@ -22,26 +22,32 @@ import { RolesService } from './roles.service';
 export class RolesController {
   constructor(private readonly rolesService: RolesService) {}
 
+  @Get('permisos-disponibles')
+  @Permisos(PERMISOS.ADMINISTRAR_SISTEMA)
+  obtenerCatalogoPermisos() {
+    return this.rolesService.obtenerCatalogoPermisos();
+  }
+
   @Get()
-  @Roles(ROLES_BASE.SYSADMIN, ROLES_BASE.ADMIN)
+  @Permisos(PERMISOS.ADMINISTRAR_SISTEMA, PERMISOS.VER_TABLERO)
   listar(@Query('incluirInactivos') incluirInactivos?: string) {
     return this.rolesService.listar(incluirInactivos === 'true');
   }
 
   @Post()
-  @Roles(ROLES_BASE.SYSADMIN)
+  @Permisos(PERMISOS.ADMINISTRAR_SISTEMA)
   crear(@Body() dto: CrearRolDto) {
     return this.rolesService.crear(dto);
   }
 
   @Patch(':id')
-  @Roles(ROLES_BASE.SYSADMIN)
+  @Permisos(PERMISOS.ADMINISTRAR_SISTEMA)
   actualizar(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ActualizarRolDto) {
     return this.rolesService.actualizar(id, dto);
   }
 
   @Delete(':id')
-  @Roles(ROLES_BASE.SYSADMIN)
+  @Permisos(PERMISOS.ADMINISTRAR_SISTEMA)
   desactivar(@Param('id', ParseUUIDPipe) id: string) {
     return this.rolesService.desactivar(id);
   }

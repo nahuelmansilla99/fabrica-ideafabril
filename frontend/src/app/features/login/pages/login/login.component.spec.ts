@@ -18,6 +18,7 @@ describe('LoginComponent', () => {
           provide: AuthService,
           useValue: {
             estacionAutorizada: signal(false),
+            esEstacionPlanta: signal(false),
             login: loginSpy,
           },
         },

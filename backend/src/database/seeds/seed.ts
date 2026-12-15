@@ -12,6 +12,7 @@ import {
   Usuario,
 } from '../entities';
 import { ESTADOS_BASE, ROLES_BASE } from '../../common/constants/dominio.constants';
+import { PERMISOS_POR_ROL_BASE } from '../../common/constants/permisos.constants';
 
 async function runSeed() {
   await AppDataSource.initialize();
@@ -23,12 +24,25 @@ async function runSeed() {
 
     // 1. Catálogo base obligatorio de roles
     const rolesSeed = [
-      { nombre: ROLES_BASE.SYSADMIN, descripcion: 'Administrador de sistemas con acceso total' },
-      { nombre: ROLES_BASE.ADMIN, descripcion: 'Dirección y gestión de pedidos, despachos y reportes' },
-      { nombre: ROLES_BASE.PRODUCCION, descripcion: 'Operario de planta con carga rápida por PIN' },
+      {
+        nombre: ROLES_BASE.SYSADMIN,
+        descripcion: 'Administrador de sistemas con acceso total',
+        permisos: PERMISOS_POR_ROL_BASE.SYSADMIN,
+      },
+      {
+        nombre: ROLES_BASE.ADMIN,
+        descripcion: 'Dirección y gestión de pedidos, despachos y reportes',
+        permisos: PERMISOS_POR_ROL_BASE.ADMIN,
+      },
+      {
+        nombre: ROLES_BASE.PRODUCCION,
+        descripcion: 'Operario de planta con carga rápida por PIN',
+        permisos: PERMISOS_POR_ROL_BASE.PRODUCCION,
+      },
       {
         nombre: ROLES_BASE.ESTACION_PLANTA,
         descripcion: 'Cuenta dedicada para mantener abierta la PC fija del centro de producción',
+        permisos: PERMISOS_POR_ROL_BASE.ESTACION_PLANTA,
       },
     ];
 
@@ -37,6 +51,9 @@ async function runSeed() {
       let existente = await rolRepo.findOne({ where: { nombre: r.nombre } });
       if (!existente) {
         existente = await rolRepo.save(rolRepo.create(r));
+      } else if (!existente.permisos || existente.permisos.length === 0) {
+        existente.permisos = r.permisos;
+        existente = await rolRepo.save(existente);
       }
       rolesMap.set(r.nombre, existente);
     }
@@ -188,7 +205,8 @@ async function seedDatosDemo(rolesMap: Map<string, Rol>, estadosMap: Map<string,
       estadoId: estadosMap.get(ESTADOS_BASE.PARCIAL)!.id,
       fechaInicio: isoOffset(-4),
       fechaEntrega: isoOffset(2),
-      metaFechaHora: null,
+      metaTipo: 'DIARIO_HABIL',
+      metaFecha: null,
       observaciones: 'Pedido demo multi-producto',
     }),
   );

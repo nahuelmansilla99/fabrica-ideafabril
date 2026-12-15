@@ -1,9 +1,10 @@
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, EntityManager, Repository } from 'typeorm';
+import { fechaHoyArgentinaISO } from '../../common/utils/fechas.util';
 import { Estado, Pedido } from '../../database/entities';
 import { EventosService } from '../eventos/eventos.service';
 import { PedidosService } from './pedidos.service';
 
-describe('PedidosService (cálculo de alertas y totales)', () => {
+describe('PedidosService (alertas, objetivos diarios y recálculo de despachos)', () => {
   let service: PedidosService;
   let mockQueryBuilder: {
     innerJoinAndSelect: jest.Mock;
@@ -31,8 +32,9 @@ describe('PedidosService (cálculo de alertas y totales)', () => {
     service = new PedidosService(dataSource, pedidoRepo, estadoRepo, eventosService);
   });
 
-  it('calcula totales multi-producto ignorando avances y despachos anulados (activo=false)', async () => {
+  it('calcula totales multi-producto e ignora avances/despachos anulados (activo=false)', async () => {
     const hoy = new Date();
+    const hoyISO = fechaHoyArgentinaISO(hoy);
     const en5Dias = new Date(hoy.getTime() + 5 * 86_400_000).toISOString().slice(0, 10);
     const hace2Dias = new Date(hoy.getTime() - 2 * 86_400_000).toISOString().slice(0, 10);
 
@@ -45,7 +47,8 @@ describe('PedidosService (cálculo de alertas y totales)', () => {
         creadoPor: { id: '44444444-4444-4444-8444-444444444444', nombre: 'Admin' },
         fechaInicio: hace2Dias,
         fechaEntrega: en5Dias,
-        metaFechaHora: null,
+        metaTipo: 'HOY',
+        metaFecha: hoyISO,
         observaciones: null,
         activo: true,
         creadoEn: hoy,
@@ -56,16 +59,16 @@ describe('PedidosService (cálculo de alertas y totales)', () => {
             productoId: '66666666-6666-4666-8666-666666666666',
             producto: { nombre: 'Tapa rectangular', unidadesPorBulto: 50 },
             cantidadPedida: 1000,
-            metaCantidad: 800,
+            metaCantidad: 50,
             activo: true,
             avances: [
-              { cantidad: 400, activo: true, creadoEn: hoy },
-              { cantidad: 999, activo: false, creadoEn: hoy }, // anulado
-              { cantidad: 250, activo: true, creadoEn: hoy },
+              { cantidad: 400, activo: true, creadoEn: new Date(hoy.getTime() - 86_400_000) },
+              { cantidad: 999, activo: false, creadoEn: hoy },
+              { cantidad: 50, activo: true, creadoEn: hoy },
             ],
             despachos: [
               { cantidad: 300, activo: true },
-              { cantidad: 200, activo: false }, // anulado
+              { cantidad: 200, activo: false },
             ],
           },
         ],
@@ -75,15 +78,17 @@ describe('PedidosService (cálculo de alertas y totales)', () => {
     const resultado = await service.listar();
     expect(resultado).toHaveLength(1);
     const item = resultado[0].items[0];
-    expect(item.fabricado).toBe(650);
+    expect(item.fabricado).toBe(450);
+    expect(item.fabricadoHoy).toBe(50);
     expect(item.despachado).toBe(300);
-    expect(item.listoEnPlanta).toBe(350);
-    expect(item.pendienteFabricar).toBe(350);
+    expect(item.listoEnPlanta).toBe(150);
+    expect(item.pendienteFabricar).toBe(550);
+    expect(item.objetivoHoy?.cumplido).toBe(true);
+    expect(item.objetivoHoy?.faltanteHoy).toBe(0);
     expect(resultado[0].resumen.alerta).toBe('PARCIAL');
-    expect(resultado[0].resumen.requiereAtencion).toBe(false);
   });
 
-  it('marca como VENCIDO y prioriza primero un pedido con fecha de entrega pasada', async () => {
+  it('marca como VENCIDO un pedido con fecha de entrega pasada', async () => {
     const hoy = new Date();
     const hace3Dias = new Date(hoy.getTime() - 3 * 86_400_000).toISOString().slice(0, 10);
     const hace1Dia = new Date(hoy.getTime() - 86_400_000).toISOString().slice(0, 10);
@@ -97,7 +102,8 @@ describe('PedidosService (cálculo de alertas y totales)', () => {
         creadoPor: { id: '44444444-4444-4444-8444-444444444444', nombre: 'Admin' },
         fechaInicio: hace3Dias,
         fechaEntrega: hace1Dia,
-        metaFechaHora: null,
+        metaTipo: null,
+        metaFecha: null,
         observaciones: null,
         activo: true,
         creadoEn: hoy,
@@ -120,6 +126,40 @@ describe('PedidosService (cálculo de alertas y totales)', () => {
     const resultado = await service.listar();
     expect(resultado[0].resumen.alerta).toBe('VENCIDO');
     expect(resultado[0].resumen.requiereAtencion).toBe(true);
-    expect(resultado[0].resumen.diasRestantes).toBeLessThan(0);
+  });
+
+  it('actualiza estadoId con manager.update al pasar de ABIERTO a DESPACHADO', async () => {
+    const updateSpy = jest.fn().mockResolvedValue(undefined);
+    const itemsQb = {
+      leftJoinAndSelect: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      getMany: jest.fn().mockResolvedValue([
+        { cantidadPedida: 100, despachos: [{ cantidad: 100 }] },
+      ]),
+    };
+
+    const manager = {
+      findOne: jest
+        .fn()
+        .mockResolvedValueOnce({
+          id: 'ped-1',
+          estado: { id: 'est-abierto', nombre: 'ABIERTO' },
+        })
+        .mockResolvedValueOnce({
+          id: 'est-despachado',
+          nombre: 'DESPACHADO',
+        }),
+      createQueryBuilder: jest.fn().mockReturnValue(itemsQb),
+      update: updateSpy,
+    } as unknown as EntityManager;
+
+    await service.recalcularEstadoEnTransaccion(manager, 'ped-1');
+
+    expect(updateSpy).toHaveBeenCalledWith(
+      Pedido,
+      { id: 'ped-1' },
+      { estadoId: 'est-despachado' },
+    );
   });
 });

@@ -6,7 +6,7 @@
       <div>
         <h1 class="text-4xl font-extrabold text-marca-acento tracking-tight">Panel de Sistemas (SYSADMIN)</h1>
         <p class="text-sm text-ui-textoSuave mt-1">
-          Gestión de usuarios, PINs de planta, roles dinámicos, estados de pedidos y autorización de la PC de planta.
+          Gestión de usuarios, PINs de planta, roles con permisos configurables, estados de pedidos y terminales.
         </p>
       </div>
       <label class="inline-flex items-center gap-2 text-sm font-semibold text-marca-acento cursor-pointer">
@@ -23,7 +23,7 @@
     <div class="flex items-center gap-2 border-b border-ui-borde pb-3">
       <button
         type="button"
-        (click)="tab.set('usuarios')"
+        (click)="tab.set('usuarios'); error.set(null); mensaje.set(null)"
         class="px-4 py-2 rounded-control text-sm font-bold transition"
         [class]="tab() === 'usuarios' ? 'bg-marca-acento text-white' : 'bg-ui-tarjeta text-marca-acento border border-ui-borde'"
       >
@@ -31,15 +31,15 @@
       </button>
       <button
         type="button"
-        (click)="tab.set('roles')"
+        (click)="tab.set('roles'); error.set(null); mensaje.set(null)"
         class="px-4 py-2 rounded-control text-sm font-bold transition"
         [class]="tab() === 'roles' ? 'bg-marca-acento text-white' : 'bg-ui-tarjeta text-marca-acento border border-ui-borde'"
       >
-        Roles
+        Roles y Permisos
       </button>
       <button
         type="button"
-        (click)="tab.set('estados')"
+        (click)="tab.set('estados'); error.set(null); mensaje.set(null)"
         class="px-4 py-2 rounded-control text-sm font-bold transition"
         [class]="tab() === 'estados' ? 'bg-marca-acento text-white' : 'bg-ui-tarjeta text-marca-acento border border-ui-borde'"
       >
@@ -47,7 +47,7 @@
       </button>
       <button
         type="button"
-        (click)="tab.set('estacion')"
+        (click)="tab.set('estacion'); error.set(null); mensaje.set(null)"
         class="px-4 py-2 rounded-control text-sm font-bold transition"
         [class]="tab() === 'estacion' ? 'bg-marca-acento text-white' : 'bg-ui-tarjeta text-marca-acento border border-ui-borde'"
       >
@@ -59,262 +59,32 @@
     <app-alerta-banner tipo="exito" [mensaje]="mensaje()" [cerrable]="true" (cerrar)="mensaje.set(null)" />
 
     @if (tab() === 'usuarios') {
-      <section class="bg-ui-tarjeta border border-ui-borde rounded-tarjeta p-6 shadow-sm space-y-5">
-        <form
-          [formGroup]="formUsuario"
-          (ngSubmit)="guardarUsuario()"
-          class="p-4 rounded-control bg-ui-sutil border border-ui-borde space-y-3"
-        >
-          <div class="text-xs font-bold uppercase text-ui-textoSuave">
-            {{ usuarioEditId() ? 'Editar usuario' : 'Nuevo usuario' }}
-          </div>
-          <div class="grid grid-cols-5 gap-3">
-            <input
-              type="text"
-              formControlName="nombre"
-              placeholder="Nombre completo"
-              class="px-3 py-2 rounded-control border border-ui-bordeFuerte text-sm"
-            />
-            <select
-              formControlName="rolId"
-              class="px-3 py-2 rounded-control border border-ui-bordeFuerte text-sm bg-ui-tarjeta"
-            >
-              <option value="">Seleccionar rol...</option>
-              @for (r of rolesActivos(); track r.id) {
-                <option [value]="r.id">{{ r.nombre }}</option>
-              }
-            </select>
-            <input
-              type="text"
-              formControlName="usuario"
-              placeholder="Usuario login (Admin/Sys/Estación)"
-              class="px-3 py-2 rounded-control border border-ui-bordeFuerte text-sm"
-            />
-            <input
-              type="password"
-              formControlName="password"
-              [placeholder]="usuarioEditId() ? 'Nueva clave (opcional)' : 'Clave login (si aplica)'"
-              class="px-3 py-2 rounded-control border border-ui-bordeFuerte text-sm"
-            />
-            <input
-              type="password"
-              inputmode="numeric"
-              maxlength="6"
-              formControlName="pin"
-              [placeholder]="
-                esRolEstacionSeleccionado()
-                  ? 'No aplica para ESTACION_PLANTA'
-                  : usuarioEditId()
-                    ? 'Nuevo PIN (opc.)'
-                    : 'PIN planta (4-6 díg.)'
-              "
-              class="px-3 py-2 rounded-control border border-ui-bordeFuerte text-sm"
-            />
-          </div>
-          <div class="flex justify-end gap-2">
-            @if (usuarioEditId()) {
-              <button
-                type="button"
-                (click)="cancelarEdicionUsuario()"
-                class="px-3 py-1.5 rounded-control border border-ui-bordeFuerte text-xs font-semibold"
-              >
-                Cancelar
-              </button>
-            }
-            <button
-              type="submit"
-              [disabled]="formUsuario.invalid"
-              class="px-4 py-1.5 rounded-control bg-marca-acento text-white text-xs font-bold hover:bg-marca-acentoHover disabled:opacity-50"
-            >
-              {{ usuarioEditId() ? 'Guardar cambios' : 'Crear usuario' }}
-            </button>
-          </div>
-        </form>
-
-        <table class="w-full text-sm">
-          <thead class="text-left text-xs uppercase text-ui-textoSuave border-b border-ui-borde">
-            <tr>
-              <th class="py-2">Nombre</th>
-              <th class="py-2">Rol</th>
-              <th class="py-2">Usuario oficina</th>
-              <th class="py-2">Estado</th>
-              <th class="py-2 text-right">Acciones</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-ui-borde/60">
-            @for (u of usuarios(); track u.id) {
-              <tr [class]="u.activo ? '' : 'opacity-50 bg-ui-sutil'">
-                <td class="py-2.5 font-semibold text-marca-acento">{{ u.nombre }}</td>
-                <td class="py-2.5">
-                  <span class="px-2 py-0.5 rounded bg-ui-fondo text-xs font-bold">{{ u.rol.nombre }}</span>
-                </td>
-                <td class="py-2.5 font-mono text-xs text-ui-textoSuave">{{ u.usuario || 'Solo PIN planta' }}</td>
-                <td class="py-2.5 text-xs">{{ u.activo ? 'Activo' : 'Inactivo' }}</td>
-                <td class="py-2.5 text-right space-x-2">
-                  <button
-                    type="button"
-                    (click)="editarUsuario(u)"
-                    class="text-xs font-semibold text-marca-acento hover:underline"
-                  >
-                    Editar
-                  </button>
-                  @if (u.activo) {
-                    <button
-                      type="button"
-                      (click)="toggleUsuario(u, false)"
-                      class="text-xs font-semibold text-estado-peligro hover:underline"
-                    >
-                      Desactivar
-                    </button>
-                  } @else {
-                    <button
-                      type="button"
-                      (click)="toggleUsuario(u, true)"
-                      class="text-xs font-semibold text-estado-exito hover:underline"
-                    >
-                      Reactivar
-                    </button>
-                  }
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </section>
+      <app-usuarios-tab
+        [usuarios]="usuarios()"
+        [roles]="roles()"
+        (recargar)="cargarTodo()"
+        (exito)="mostrarExito($event)"
+        (error)="mostrarError($event)"
+      />
     }
 
     @if (tab() === 'roles') {
-      <section class="bg-ui-tarjeta border border-ui-borde rounded-tarjeta p-6 shadow-sm space-y-5">
-        <form
-          [formGroup]="formRol"
-          (ngSubmit)="crearRol()"
-          class="flex gap-3 p-4 rounded-control bg-ui-sutil border border-ui-borde"
-        >
-          <input
-            type="text"
-            formControlName="nombre"
-            placeholder="Nombre del rol (ej. EXPEDICION)"
-            class="flex-1 px-3 py-2 rounded-control border border-ui-bordeFuerte text-sm"
-          />
-          <input
-            type="text"
-            formControlName="descripcion"
-            placeholder="Descripción (opcional)"
-            class="flex-[2] px-3 py-2 rounded-control border border-ui-bordeFuerte text-sm"
-          />
-          <button
-            type="submit"
-            [disabled]="formRol.invalid"
-            class="px-4 py-2 rounded-control bg-marca-acento text-white text-xs font-bold disabled:opacity-50"
-          >
-            Agregar rol
-          </button>
-        </form>
-
-        <table class="w-full text-sm">
-          <thead class="text-left text-xs uppercase text-ui-textoSuave border-b border-ui-borde">
-            <tr>
-              <th class="py-2">Nombre</th>
-              <th class="py-2">Descripción</th>
-              <th class="py-2 text-right">Acciones</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-ui-borde/60">
-            @for (r of roles(); track r.id) {
-              <tr [class]="r.activo ? '' : 'opacity-50 bg-ui-sutil'">
-                <td class="py-2.5 font-bold text-marca-acento">{{ r.nombre }}</td>
-                <td class="py-2.5 text-ui-textoSuave">{{ r.descripcion || '—' }}</td>
-                <td class="py-2.5 text-right">
-                  @if (r.activo) {
-                    <button
-                      type="button"
-                      (click)="toggleRol(r, false)"
-                      class="text-xs font-semibold text-estado-peligro hover:underline"
-                    >
-                      Desactivar
-                    </button>
-                  } @else {
-                    <button
-                      type="button"
-                      (click)="toggleRol(r, true)"
-                      class="text-xs font-semibold text-estado-exito hover:underline"
-                    >
-                      Reactivar
-                    </button>
-                  }
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </section>
+      <app-roles-tab
+        [roles]="roles()"
+        [permisosDisponibles]="permisosDisponibles()"
+        (recargar)="cargarTodo()"
+        (exito)="mostrarExito($event)"
+        (error)="mostrarError($event)"
+      />
     }
 
     @if (tab() === 'estados') {
-      <section class="bg-ui-tarjeta border border-ui-borde rounded-tarjeta p-6 shadow-sm space-y-5">
-        <form
-          [formGroup]="formEstado"
-          (ngSubmit)="crearEstado()"
-          class="flex gap-3 p-4 rounded-control bg-ui-sutil border border-ui-borde"
-        >
-          <input
-            type="text"
-            formControlName="nombre"
-            placeholder="Nombre del estado (ej. PAUSADO)"
-            class="flex-1 px-3 py-2 rounded-control border border-ui-bordeFuerte text-sm"
-          />
-          <input
-            type="text"
-            formControlName="descripcion"
-            placeholder="Descripción (opcional)"
-            class="flex-[2] px-3 py-2 rounded-control border border-ui-bordeFuerte text-sm"
-          />
-          <button
-            type="submit"
-            [disabled]="formEstado.invalid"
-            class="px-4 py-2 rounded-control bg-marca-acento text-white text-xs font-bold disabled:opacity-50"
-          >
-            Agregar estado
-          </button>
-        </form>
-
-        <table class="w-full text-sm">
-          <thead class="text-left text-xs uppercase text-ui-textoSuave border-b border-ui-borde">
-            <tr>
-              <th class="py-2">Nombre</th>
-              <th class="py-2">Descripción</th>
-              <th class="py-2 text-right">Acciones</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-ui-borde/60">
-            @for (e of estados(); track e.id) {
-              <tr [class]="e.activo ? '' : 'opacity-50 bg-ui-sutil'">
-                <td class="py-2.5 font-bold text-marca-acento">{{ e.nombre }}</td>
-                <td class="py-2.5 text-ui-textoSuave">{{ e.descripcion || '—' }}</td>
-                <td class="py-2.5 text-right">
-                  @if (e.activo) {
-                    <button
-                      type="button"
-                      (click)="toggleEstado(e, false)"
-                      class="text-xs font-semibold text-estado-peligro hover:underline"
-                    >
-                      Desactivar
-                    </button>
-                  } @else {
-                    <button
-                      type="button"
-                      (click)="toggleEstado(e, true)"
-                      class="text-xs font-semibold text-estado-exito hover:underline"
-                    >
-                      Reactivar
-                    </button>
-                  }
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </section>
+      <app-estados-tab
+        [estados]="estados()"
+        (recargar)="cargarTodo()"
+        (exito)="mostrarExito($event)"
+        (error)="mostrarError($event)"
+      />
     }
 
     @if (tab() === 'estacion') {
@@ -322,8 +92,8 @@
         <section class="bg-ui-tarjeta border border-ui-borde rounded-tarjeta p-6 shadow-sm space-y-4">
           <h2 class="text-xl font-bold text-marca-acento">PC del Centro de Producción</h2>
           <p class="text-sm text-ui-textoSuave">
-            <strong>Modo recomendado:</strong> Creá un usuario en la pestaña <em>Usuarios y PINs</em> con el rol
-            <code>ESTACION_PLANTA</code> (usuario + contraseña, sin PIN). Al iniciar sesión con esa cuenta en
+            <strong>Modo recomendado:</strong> Creá un usuario en <em>Usuarios y PINs</em> con el rol
+            <code>ESTACION_PLANTA</code> (usuario + contraseña, sin PIN). Al iniciar sesión en
             <code>/login</code>, queda abierta únicamente en <code>/planta</code> durante 1 año sin acceso a oficina y
             sin aparecer en el selector de operarios.
           </p>

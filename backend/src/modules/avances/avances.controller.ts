@@ -7,8 +7,8 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { ROLES_BASE } from '../../common/constants/dominio.constants';
-import { Roles } from '../../common/decorators/roles.decorator';
+import { PERMISOS } from '../../common/constants/permisos.constants';
+import { Permisos } from '../../common/decorators/permisos.decorator';
 import { UsuarioActual } from '../../common/decorators/usuario-actual.decorator';
 import { EstacionPlantaGuard } from '../../common/guards/estacion-planta.guard';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -29,7 +29,7 @@ export class AvancesController {
 
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(ROLES_BASE.SYSADMIN, ROLES_BASE.ADMIN)
+  @Permisos(PERMISOS.GESTIONAR_PEDIDOS, PERMISOS.CARGAR_AVANCES_PLANTA)
   registrarDesdeOficina(
     @Body() dto: CrearAvanceOficinaDto,
     @UsuarioActual() usuario: UsuarioSesion,
@@ -39,14 +39,14 @@ export class AvancesController {
 
   @Patch(':id/anular')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(ROLES_BASE.SYSADMIN, ROLES_BASE.ADMIN)
+  @Permisos(PERMISOS.ANULAR_AVANCES)
   anular(@Param('id', ParseUUIDPipe) id: string) {
     return this.avancesService.anular(id);
   }
 
   @Patch(':id/reactivar')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(ROLES_BASE.SYSADMIN)
+  @Permisos(PERMISOS.ADMINISTRAR_SISTEMA)
   reactivar(@Param('id', ParseUUIDPipe) id: string) {
     return this.avancesService.reactivar(id);
   }

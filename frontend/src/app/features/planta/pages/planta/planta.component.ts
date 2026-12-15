@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnDestroy,
+  OnInit,
+  inject,
+  signal,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import {
@@ -12,9 +19,11 @@ import { RelojService } from '../../../../core/services/reloj.service';
 import { SseService } from '../../../../core/services/sse.service';
 import { AlertaBannerComponent } from '../../../../shared/components/alerta-banner/alerta-banner.component';
 import { BadgeAlertaComponent } from '../../../../shared/components/badge-alerta/badge-alerta.component';
+import { BadgePlazoComponent } from '../../../../shared/components/badge-plazo/badge-plazo.component';
 import { BarraProgresoComponent } from '../../../../shared/components/barra-progreso/barra-progreso.component';
+import { ObjetivoHoyComponent } from '../../../../shared/components/objetivo-hoy/objetivo-hoy.component';
 import { TimelinePedidoComponent } from '../../../../shared/components/timeline-pedido/timeline-pedido.component';
-import { formatFechaHoraArg, formatNumero } from '../../../../shared/utils/formato.util';
+import { formatNumero } from '../../../../shared/utils/formato.util';
 import { CargaAvanceModalComponent } from '../../components/carga-avance-modal/carga-avance-modal.component';
 
 @Component({
@@ -24,7 +33,9 @@ import { CargaAvanceModalComponent } from '../../components/carga-avance-modal/c
     RouterLink,
     AlertaBannerComponent,
     BadgeAlertaComponent,
+    BadgePlazoComponent,
     BarraProgresoComponent,
+    ObjetivoHoyComponent,
     TimelinePedidoComponent,
     CargaAvanceModalComponent,
   ],
@@ -49,7 +60,6 @@ export class PlantaComponent implements OnInit, OnDestroy {
   readonly itemSeleccionado = signal<PedidoItemResumen | null>(null);
 
   readonly formatNum = formatNumero;
-  readonly formatFechaHora = formatFechaHoraArg;
 
   private sseSub?: Subscription;
 

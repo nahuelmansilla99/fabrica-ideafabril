@@ -45,7 +45,8 @@ export class LoginComponent {
     try {
       const { usuario, password } = this.form.getRawValue();
       const sesion = await this.auth.login(usuario, password);
-      const destino = sesion.rolNombre === 'ESTACION_PLANTA' ? '/planta' : '/';
+      const destino =
+        sesion.rolNombre === 'ESTACION_PLANTA' || this.auth.esEstacionPlanta() ? '/planta' : '/';
       await this.router.navigateByUrl(destino);
     } catch (err: unknown) {
       this.error.set(extraerMensajeError(err, 'No se pudo iniciar sesión.'));

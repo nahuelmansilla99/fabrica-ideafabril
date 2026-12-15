@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { PedidoResumenDto } from '../../../../core/models/api.models';
+import { AuthService } from '../../../../core/services/auth.service';
 import { PedidoCardComponent } from './pedido-card.component';
 
 const PEDIDO_MOCK: PedidoResumenDto = {
@@ -11,7 +12,8 @@ const PEDIDO_MOCK: PedidoResumenDto = {
   creadoPor: { id: '44444444-4444-4444-8444-444444444444', nombre: 'Admin' },
   fechaInicio: '2026-12-10',
   fechaEntrega: '2026-12-18',
-  metaFechaHora: null,
+  metaTipo: null,
+  metaFecha: null,
   observaciones: null,
   activo: true,
   creadoEn: '2026-12-10T10:00:00Z',
@@ -25,17 +27,20 @@ const PEDIDO_MOCK: PedidoResumenDto = {
       cantidadPedida: 1000,
       metaCantidad: null,
       fabricado: 500,
+      fabricadoHoy: 100,
       despachado: 0,
       listoEnPlanta: 500,
       pendienteFabricar: 500,
       porcentajeFabricado: 50,
       porcentajeDespachado: 0,
       ultimoAvanceEn: null,
+      objetivoHoy: null,
     },
   ],
   resumen: {
     totalPedido: 1000,
     totalFabricado: 500,
+    totalFabricadoHoy: 100,
     totalDespachado: 0,
     totalListoEnPlanta: 500,
     totalPendienteFabricar: 500,
@@ -43,6 +48,7 @@ const PEDIDO_MOCK: PedidoResumenDto = {
     porcentajeDespachado: 0,
     diasRestantes: 5,
     ultimoAvanceEn: null,
+    objetivoHoy: null,
     alerta: 'EN_PRODUCCION',
     etiquetaAlerta: 'En producción',
     motivoAlerta: null,
@@ -54,7 +60,10 @@ describe('PedidoCardComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [PedidoCardComponent],
-      providers: [provideRouter([])],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { tienePermiso: () => true } },
+      ],
     }).compileComponents();
   });
 

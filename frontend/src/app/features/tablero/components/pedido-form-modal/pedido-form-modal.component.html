@@ -11,7 +11,7 @@
     <div class="grid grid-cols-2 gap-4">
       <div>
         <label for="ped-cliente" class="block text-sm font-semibold text-marca-acento mb-1">
-          Empresa cliente
+          Empresa cliente <span class="text-estado-peligro">*</span>
         </label>
         <select
           id="ped-cliente"
@@ -46,7 +46,7 @@
     <div class="grid grid-cols-2 gap-4">
       <div>
         <label for="ped-inicio" class="block text-sm font-semibold text-marca-acento mb-1">
-          Fecha de inicio
+          Fecha de inicio <span class="text-estado-peligro">*</span>
         </label>
         <input
           id="ped-inicio"
@@ -57,7 +57,7 @@
       </div>
       <div>
         <label for="ped-entrega" class="block text-sm font-semibold text-marca-acento mb-1">
-          Fecha de entrega
+          Fecha de entrega <span class="text-estado-peligro">*</span>
         </label>
         <input
           id="ped-entrega"
@@ -68,29 +68,66 @@
       </div>
     </div>
 
+    <!-- Objetivo diario opcional -->
     <div class="p-4 rounded-control border border-ui-borde bg-ui-sutil space-y-3">
-      <label class="inline-flex items-center gap-2 text-sm font-semibold text-marca-acento cursor-pointer">
-        <input type="checkbox" formControlName="usarMeta" class="w-4 h-4 rounded" />
-        Fijar meta horaria y/o meta de cantidad (opcional)
-      </label>
+      <div class="text-sm font-bold text-marca-acento">Objetivo de producción diario (opcional)</div>
+      <div class="grid grid-cols-3 gap-2.5">
+        <label
+          class="p-3 rounded-control border cursor-pointer text-xs transition"
+          [class]="
+            form.controls.metaTipo.value === ''
+              ? 'border-marca-acento bg-marca-acentoSuave/70 text-marca-acento'
+              : 'border-ui-borde bg-ui-tarjeta text-ui-textoSuave'
+          "
+        >
+          <input type="radio" formControlName="metaTipo" value="" class="mr-1.5" />
+          <strong class="block text-sm mt-1">Sin objetivo</strong>
+          <span class="block mt-0.5">Solo sigue el avance total contra el plazo.</span>
+        </label>
 
-      @if (form.controls.usarMeta.value) {
-        <div class="grid grid-cols-2 gap-4 pt-1">
-          <div>
-            <label for="ped-meta" class="block text-xs font-semibold text-ui-textoSuave mb-1">
-              Fecha y hora de la meta (hora Argentina)
-            </label>
-            <input
-              id="ped-meta"
-              type="datetime-local"
-              formControlName="metaFechaHoraLocal"
-              class="w-full px-3 py-2 rounded-control border border-ui-bordeFuerte text-sm"
-            />
-          </div>
+        <label
+          class="p-3 rounded-control border cursor-pointer text-xs transition"
+          [class]="
+            form.controls.metaTipo.value === 'HOY'
+              ? 'border-marca-acento bg-marca-acentoSuave/70 text-marca-acento'
+              : 'border-ui-borde bg-ui-tarjeta text-ui-textoSuave'
+          "
+        >
+          <input type="radio" formControlName="metaTipo" value="HOY" class="mr-1.5" />
+          <strong class="block text-sm mt-1">Objetivo puntual del día</strong>
+          <span class="block mt-0.5">Ej. hacer 50 tapas hoy; al llegar se marca cumplido y mañana desaparece.</span>
+        </label>
+
+        <label
+          class="p-3 rounded-control border cursor-pointer text-xs transition"
+          [class]="
+            form.controls.metaTipo.value === 'DIARIO_HABIL'
+              ? 'border-marca-acento bg-marca-acentoSuave/70 text-marca-acento'
+              : 'border-ui-borde bg-ui-tarjeta text-ui-textoSuave'
+          "
+        >
+          <input type="radio" formControlName="metaTipo" value="DIARIO_HABIL" class="mr-1.5" />
+          <strong class="block text-sm mt-1">Automático por días hábiles</strong>
+          <span class="block mt-0.5">Divide lo pendiente por los días hábiles (lun–vie) que quedan.</span>
+        </label>
+      </div>
+
+      @if (form.controls.metaTipo.value === 'HOY') {
+        <div class="pt-1 max-w-xs">
+          <label for="ped-meta-fecha" class="block text-xs font-semibold text-ui-textoSuave mb-1">
+            Día del objetivo (por defecto hoy)
+          </label>
+          <input
+            id="ped-meta-fecha"
+            type="date"
+            formControlName="metaFecha"
+            class="w-full px-3 py-2 rounded-control border border-ui-bordeFuerte text-sm bg-ui-tarjeta"
+          />
         </div>
       }
     </div>
 
+    <!-- Productos multi-línea -->
     <div>
       <div class="flex items-center justify-between mb-2">
         <span class="text-sm font-bold text-marca-acento">Productos del pedido</span>
@@ -109,7 +146,7 @@
             [formGroupName]="idx"
             class="grid grid-cols-12 gap-2.5 items-end p-3 rounded-control border border-ui-borde bg-ui-tarjeta"
           >
-            <div class="col-span-6">
+            <div [class]="form.controls.metaTipo.value === 'HOY' ? 'col-span-6' : 'col-span-8'">
               <label class="block text-xs font-semibold text-ui-textoSuave mb-1">Producto</label>
               <select
                 formControlName="productoId"
@@ -121,7 +158,7 @@
                 }
               </select>
             </div>
-            <div class="col-span-2">
+            <div class="col-span-3">
               <label class="block text-xs font-semibold text-ui-textoSuave mb-1">Cantidad pedida</label>
               <input
                 type="number"
@@ -130,16 +167,18 @@
                 class="w-full px-3 py-2 rounded-control border border-ui-bordeFuerte text-sm"
               />
             </div>
-            <div class="col-span-3">
-              <label class="block text-xs font-semibold text-ui-textoSuave mb-1">Meta cantidad (opc.)</label>
-              <input
-                type="number"
-                min="1"
-                formControlName="metaCantidad"
-                placeholder="Sin meta"
-                class="w-full px-3 py-2 rounded-control border border-ui-bordeFuerte text-sm"
-              />
-            </div>
+            @if (form.controls.metaTipo.value === 'HOY') {
+              <div class="col-span-2">
+                <label class="block text-xs font-semibold text-estado-aviso mb-1">Objetivo hoy</label>
+                <input
+                  type="number"
+                  min="1"
+                  formControlName="metaCantidad"
+                  placeholder="Ej. 50"
+                  class="w-full px-3 py-2 rounded-control border border-estado-aviso/50 text-sm"
+                />
+              </div>
+            }
             <div class="col-span-1 text-right">
               @if (itemsArray.length > 1) {
                 <button

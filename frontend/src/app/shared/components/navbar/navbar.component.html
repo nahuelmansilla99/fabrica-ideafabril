@@ -7,28 +7,34 @@
       </a>
 
       <nav class="flex items-center gap-1" aria-label="Navegación principal">
-        <a
-          routerLink="/"
-          routerLinkActive="bg-white/20 text-white"
-          [routerLinkActiveOptions]="{ exact: true }"
-          class="px-3.5 py-2 rounded-control text-sm font-semibold text-white/90 hover:bg-white/15 transition"
-        >
-          Tablero
-        </a>
-        <a
-          routerLink="/reportes"
-          routerLinkActive="bg-white/20 text-white"
-          class="px-3.5 py-2 rounded-control text-sm font-semibold text-white/90 hover:bg-white/15 transition"
-        >
-          Reportes
-        </a>
-        <a
-          routerLink="/catalogos"
-          routerLinkActive="bg-white/20 text-white"
-          class="px-3.5 py-2 rounded-control text-sm font-semibold text-white/90 hover:bg-white/15 transition"
-        >
-          Clientes y Productos
-        </a>
+        @if (auth.tienePermiso('VER_TABLERO') || auth.tienePermiso('GESTIONAR_PEDIDOS')) {
+          <a
+            routerLink="/"
+            routerLinkActive="bg-white/20 text-white"
+            [routerLinkActiveOptions]="{ exact: true }"
+            class="px-3.5 py-2 rounded-control text-sm font-semibold text-white/90 hover:bg-white/15 transition"
+          >
+            Tablero
+          </a>
+        }
+        @if (auth.tienePermiso('VER_REPORTES')) {
+          <a
+            routerLink="/reportes"
+            routerLinkActive="bg-white/20 text-white"
+            class="px-3.5 py-2 rounded-control text-sm font-semibold text-white/90 hover:bg-white/15 transition"
+          >
+            Reportes
+          </a>
+        }
+        @if (auth.tienePermiso('GESTIONAR_CATALOGOS')) {
+          <a
+            routerLink="/catalogos"
+            routerLinkActive="bg-white/20 text-white"
+            class="px-3.5 py-2 rounded-control text-sm font-semibold text-white/90 hover:bg-white/15 transition"
+          >
+            Clientes y Productos
+          </a>
+        }
         <a
           routerLink="/planta"
           routerLinkActive="bg-white/20 text-white"

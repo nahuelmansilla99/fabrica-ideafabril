@@ -1,4 +1,13 @@
-import { IsBoolean, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import {
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
+import { TODOS_LOS_PERMISOS } from '../../../common/constants/permisos.constants';
 
 export class CrearRolDto {
   @IsString()
@@ -10,6 +19,11 @@ export class CrearRolDto {
   @IsString()
   @MaxLength(255)
   descripcion?: string | null;
+
+  @IsOptional()
+  @IsArray({ message: 'Los permisos deben enviarse como una lista.' })
+  @IsIn(TODOS_LOS_PERMISOS, { each: true, message: 'Alguno de los permisos indicados no es válido.' })
+  permisos?: string[];
 }
 
 export class ActualizarRolDto {
@@ -23,6 +37,11 @@ export class ActualizarRolDto {
   @IsString()
   @MaxLength(255)
   descripcion?: string | null;
+
+  @IsOptional()
+  @IsArray({ message: 'Los permisos deben enviarse como una lista.' })
+  @IsIn(TODOS_LOS_PERMISOS, { each: true, message: 'Alguno de los permisos indicados no es válido.' })
+  permisos?: string[];
 
   @IsOptional()
   @IsBoolean()

@@ -29,6 +29,7 @@ describe('TableroComponent', () => {
           useValue: {
             usuario: signal(null),
             esSysadmin: signal(false),
+            tienePermiso: () => true,
             logout: jest.fn(),
           },
         },

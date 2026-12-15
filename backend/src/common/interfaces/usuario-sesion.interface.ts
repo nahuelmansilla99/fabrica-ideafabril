@@ -4,6 +4,7 @@ export interface UsuarioSesion {
   usuario: string | null;
   rolId: string;
   rolNombre: string;
+  permisos: string[];
 }
 
 export interface PinTokenPayload {

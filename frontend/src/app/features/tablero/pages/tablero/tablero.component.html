@@ -14,13 +14,15 @@
           <span class="w-2 h-2 rounded-full bg-estado-exito animate-pulse"></span>
           En vivo
         </span>
-        <button
-          type="button"
-          (click)="abrirNuevoPedido()"
-          class="px-5 py-2.5 rounded-control bg-marca-acento hover:bg-marca-acentoHover text-white font-bold text-sm shadow-sm transition"
-        >
-          + Nuevo pedido
-        </button>
+        @if (auth.tienePermiso('GESTIONAR_PEDIDOS')) {
+          <button
+            type="button"
+            (click)="abrirNuevoPedido()"
+            class="px-5 py-2.5 rounded-control bg-marca-acento hover:bg-marca-acentoHover text-white font-bold text-sm shadow-sm transition"
+          >
+            + Nuevo pedido
+          </button>
+        }
       </div>
     </div>
 
@@ -125,6 +127,7 @@
             [pedido]="pedido"
             (editar)="abrirEditarPedido($event)"
             (despachar)="abrirDespacho($event)"
+            (definirObjetivo)="abrirObjetivoHoy($event)"
           />
         }
       </div>
@@ -146,5 +149,12 @@
     [pedido]="pedidoDespachando()"
     (cerrar)="modalDespachoAbierto.set(false)"
     (registrado)="alRegistrarDespacho()"
+  />
+
+  <app-objetivo-hoy-modal
+    [abierto]="modalObjetivoAbierto()"
+    [pedido]="pedidoObjetivo()"
+    (cerrar)="modalObjetivoAbierto.set(false)"
+    (guardado)="alGuardarObjetivo()"
   />
 </div>

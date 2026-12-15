@@ -16,10 +16,12 @@ import {
   ProductoDto,
 } from '../../../../core/models/api.models';
 import { ApiService } from '../../../../core/services/api.service';
+import { AuthService } from '../../../../core/services/auth.service';
 import { SseService } from '../../../../core/services/sse.service';
 import { KpiCardComponent } from '../../../../shared/components/kpi-card/kpi-card.component';
 import { NavbarComponent } from '../../../../shared/components/navbar/navbar.component';
 import { DespachoModalComponent } from '../../components/despacho-modal/despacho-modal.component';
+import { ObjetivoHoyModalComponent } from '../../components/objetivo-hoy-modal/objetivo-hoy-modal.component';
 import { PedidoCardComponent } from '../../components/pedido-card/pedido-card.component';
 import { PedidoFormModalComponent } from '../../components/pedido-form-modal/pedido-form-modal.component';
 
@@ -35,12 +37,14 @@ type FiltroKpi = 'todos' | 'abiertos' | 'atencion' | 'parcial' | 'despachados';
     PedidoCardComponent,
     PedidoFormModalComponent,
     DespachoModalComponent,
+    ObjetivoHoyModalComponent,
   ],
   templateUrl: './tablero.component.html',
   styleUrl: './tablero.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TableroComponent implements OnInit, OnDestroy {
+  readonly auth = inject(AuthService);
   private readonly api = inject(ApiService);
   private readonly sse = inject(SseService);
   private readonly fb = inject(NonNullableFormBuilder);
@@ -62,6 +66,8 @@ export class TableroComponent implements OnInit, OnDestroy {
   readonly pedidoEditando = signal<PedidoResumenDto | null>(null);
   readonly modalDespachoAbierto = signal(false);
   readonly pedidoDespachando = signal<PedidoResumenDto | null>(null);
+  readonly modalObjetivoAbierto = signal(false);
+  readonly pedidoObjetivo = signal<PedidoResumenDto | null>(null);
 
   readonly kpis = computed(() => {
     const lista = this.pedidos();
@@ -174,6 +180,16 @@ export class TableroComponent implements OnInit, OnDestroy {
 
   async alRegistrarDespacho(): Promise<void> {
     this.modalDespachoAbierto.set(false);
+    await this.cargarPedidos(false);
+  }
+
+  abrirObjetivoHoy(pedido: PedidoResumenDto): void {
+    this.pedidoObjetivo.set(pedido);
+    this.modalObjetivoAbierto.set(true);
+  }
+
+  async alGuardarObjetivo(): Promise<void> {
+    this.modalObjetivoAbierto.set(false);
     await this.cargarPedidos(false);
   }
 }
