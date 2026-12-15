@@ -1,0 +1,36 @@
+<app-modal
+  [abierto]="abierto()"
+  [titulo]="titulo()"
+  [subtitulo]="subtitulo()"
+  tamano="md"
+  [variante]="variante()"
+  (cerrar)="cancelar.emit()"
+>
+  <div class="space-y-5">
+    <div class="space-y-2">
+      <p class="text-base font-bold text-ui-texto">{{ mensaje() }}</p>
+      @if (detalle()) {
+        <p class="text-sm text-ui-textoSuave leading-relaxed">{{ detalle() }}</p>
+      }
+    </div>
+
+    <div class="flex items-center justify-end gap-3 pt-4 border-t border-ui-borde">
+      <button
+        type="button"
+        [disabled]="cargando()"
+        (click)="cancelar.emit()"
+        class="px-4 py-2 rounded-control border border-ui-bordeFuerte bg-ui-tarjeta hover:bg-ui-sutil text-ui-texto text-sm font-semibold disabled:opacity-50 transition"
+      >
+        {{ textoCancelar() }}
+      </button>
+      <button
+        type="button"
+        [disabled]="cargando()"
+        (click)="confirmar.emit()"
+        class="px-5 py-2 rounded-control bg-estado-peligro hover:opacity-90 text-white text-sm font-bold shadow-sm disabled:opacity-50 transition"
+      >
+        {{ cargando() ? 'Procesando...' : textoConfirmar() }}
+      </button>
+    </div>
+  </div>
+</app-modal>

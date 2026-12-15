@@ -1,176 +1,109 @@
 @if (pedido(); as p) {
   <article
-    class="bg-ui-tarjeta border rounded-tarjeta p-6 shadow-sm flex flex-col gap-4 transition"
+    role="button"
+    tabindex="0"
+    (click)="abrirDetalle()"
+    (keydown.enter)="abrirDetalle()"
+    (keydown.space)="$event.preventDefault(); abrirDetalle()"
+    class="group bg-ui-tarjeta border rounded-tarjeta p-6 shadow-sm hover:shadow-md hover:border-marca-acento/60 cursor-pointer flex flex-col gap-5 transition"
     [class]="
       enPlantaAhora()
         ? 'border-marca-acento ring-2 ring-marca-acento/15'
         : 'border-ui-borde'
     "
   >
-    <!-- Cabecera: datos del pedido y badges informativos (solo lectura) -->
+    <!-- Cabecera: Cliente + fecha + estado + plazo -->
     <div class="flex items-start justify-between gap-4">
-      <div>
-        <div class="flex items-center gap-2 flex-wrap">
-          <h2 class="text-xl font-extrabold text-marca-acento">{{ p.cliente.nombre }}</h2>
-          <span class="text-xs font-mono px-2 py-0.5 rounded-full bg-ui-fondo text-ui-textoSuave">
-            {{ p.codigo }}
+      <div class="min-w-0">
+        <div class="flex items-baseline gap-2.5 flex-wrap">
+          <h2 class="text-2xl font-extrabold text-marca-acento truncate group-hover:underline">
+            {{ p.cliente.nombre }}
+          </h2>
+          <span class="text-sm font-mono text-ui-textoSuave">{{ p.codigo }}</span>
+        </div>
+
+        <div class="flex items-center gap-3 flex-wrap mt-1">
+          <span class="text-sm text-ui-textoSuave capitalize">
+            Entrega: <strong class="text-ui-texto font-semibold">{{ formatFecha(p.fechaEntrega) }}</strong>
           </span>
+
+          @if (enPlantaAhora()) {
+            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-marca-acento">
+              <span class="w-2 h-2 rounded-full bg-estado-exito animate-pulse"></span>
+              {{ origenPlanta() === 'COLA_MANUAL' ? 'En Planta (#1)' : 'En Planta (Auto)' }}
+            </span>
+          } @else if (posicionCola() !== null) {
+            <span class="text-xs font-semibold text-ui-textoSuave">
+              · Cola planta #{{ posicionCola() }}
+            </span>
+          }
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap justify-end shrink-0">
+        @if (p.estado.nombre !== 'CANCELADO') {
           <app-badge-plazo
             [diasRestantes]="p.resumen.diasRestantes"
             [despachado]="p.estado.nombre === 'DESPACHADO'"
           />
-          <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-ui-fondo text-ui-textoSuave">
-            {{ p.estado.nombre }}
-          </span>
+        }
 
-          @if (enPlantaAhora()) {
-            @if (origenPlanta() === 'COLA_MANUAL') {
-              <span class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-marca-acentoSuave text-marca-acento">
-                <span class="w-1.5 h-1.5 rounded-full bg-estado-exito animate-pulse"></span>
-                En Planta y TV · #1
-              </span>
-            } @else {
-              <span class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-estado-avisoSuave text-estado-aviso">
-                <span class="w-1.5 h-1.5 rounded-full bg-estado-aviso animate-pulse"></span>
-                En Planta y TV · Auto
-              </span>
-            }
-          } @else if (posicionCola() !== null) {
-            <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-marca-acentoSuave text-marca-acento">
-              Cola planta · #{{ posicionCola() }}
-            </span>
-          }
-        </div>
-        @if (p.resumen.motivoAlerta) {
-          <p class="text-xs text-estado-aviso font-medium mt-1">{{ p.resumen.motivoAlerta }}</p>
-        }
-        @if (p.observaciones) {
-          <p class="text-xs text-ui-textoSuave mt-1">{{ p.observaciones }}</p>
-        }
+        <app-badge-alerta
+          [alerta]="p.resumen.alerta"
+          [etiqueta]="p.resumen.etiquetaAlerta"
+        />
       </div>
-
-      <app-badge-alerta [alerta]="p.resumen.alerta" [etiqueta]="p.resumen.etiquetaAlerta" />
     </div>
 
-    <div class="space-y-3">
+    <!-- Listado limpio de productos con tipografía cómoda -->
+    <div class="divide-y divide-ui-borde/70 flex-1">
       @for (item of p.items; track item.id) {
-        <div class="p-3.5 rounded-control border border-ui-borde bg-ui-sutil space-y-2">
-          <div class="flex items-baseline justify-between gap-3">
-            <span class="font-bold text-marca-acento">{{ item.productoNombre }}</span>
-            <span class="text-sm font-bold tabular-nums text-marca-acento">
-              {{ formatNum(item.fabricado) }} / {{ formatNum(item.cantidadPedida) }} fabricadas
+        <div class="py-3 first:pt-0 last:pb-0 space-y-2">
+          <div class="flex items-baseline justify-between gap-4">
+            <span class="text-base font-bold text-ui-texto truncate">
+              {{ item.productoNombre }}
+            </span>
+            <span class="text-base tabular-nums shrink-0">
+              <strong class="text-lg font-extrabold text-marca-acento">{{ formatNum(item.fabricado) }}</strong>
+              <span class="text-ui-textoSuave font-medium"> / {{ formatNum(item.cantidadPedida) }}</span>
             </span>
           </div>
 
           <app-barra-progreso
             [porcentajeFabricado]="item.porcentajeFabricado"
-            [porcentajeDespachado]="item.porcentajeDespachado"
+            altura="md"
           />
-
-          <div class="flex items-center justify-between text-xs text-ui-textoSuave tabular-nums">
-            <div class="flex items-center gap-3 flex-wrap">
-              <span>Despachado: <strong class="text-estado-info">{{ formatNum(item.despachado) }}</strong></span>
-              <span>Listo en planta: <strong class="text-estado-exito">{{ formatNum(item.listoEnPlanta) }}</strong></span>
-              <span>Pendiente: <strong>{{ formatNum(item.pendienteFabricar) }}</strong></span>
-            </div>
-            @if (item.fabricadoHoy > 0) {
-              <span class="font-semibold text-marca-acento">Hoy: +{{ formatNum(item.fabricadoHoy) }}</span>
-            }
-          </div>
-
-          <app-objetivo-hoy [objetivo]="item.objetivoHoy" />
         </div>
       }
     </div>
 
-    <app-timeline-pedido
-      [fechaInicio]="p.fechaInicio"
-      [fechaEntrega]="p.fechaEntrega"
-      [diasRestantes]="p.resumen.diasRestantes"
-      [despachado]="p.estado.nombre === 'DESPACHADO'"
-    />
+    <!-- Pie de card -->
+    <div class="pt-3.5 border-t border-ui-borde flex items-center justify-between gap-4">
+      <span class="text-sm font-semibold text-ui-textoSuave tabular-nums">
+        Avance total: <strong class="text-marca-acento text-base">{{ p.resumen.porcentajeFabricado }}%</strong>
+      </span>
 
-    <!-- Pie de tarjeta: metadata + barra exclusiva de botones accionables -->
-    <div class="pt-3 border-t border-ui-borde flex flex-col gap-3">
-      <div class="text-xs text-ui-textoSuave">
-        @if (p.resumen.ultimoAvanceEn) {
-          Último avance · {{ formatFechaHora(p.resumen.ultimoAvanceEn) }}
-        } @else {
-          Sin avances cargados aún
-        }
-      </div>
-
-      <div class="flex items-center justify-between gap-2 flex-wrap">
-        <!-- Acciones secundarias (botones con contorno uniforme) -->
-        <div class="flex items-center gap-2 flex-wrap">
-          @if (
-            p.estado.nombre !== 'DESPACHADO' &&
-            p.estado.nombre !== 'CANCELADO' &&
-            p.resumen.totalPendienteFabricar > 0 &&
-            auth.tienePermiso('GESTIONAR_PEDIDOS') &&
-            !(enPlantaAhora() && origenPlanta() === 'COLA_MANUAL')
-          ) {
-            <button
-              type="button"
-              [disabled]="actualizandoPlanta()"
-              (click)="mostrarEnPlanta.emit(p)"
-              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control border border-marca-primario bg-ui-tarjeta text-marca-primario hover:bg-marca-primario hover:text-white text-xs font-bold shadow-sm cursor-pointer active:scale-[0.98] disabled:opacity-50 transition"
-            >
-              <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                <path fill-rule="evenodd" d="M2 4.25A2.25 2.25 0 0 1 4.25 2h11.5A2.25 2.25 0 0 1 18 4.25v8.5A2.25 2.25 0 0 1 15.75 15h-3.105a3.501 3.501 0 0 0 1.1 1.677A.75.75 0 0 1 13.26 18H6.74a.75.75 0 0 1-.484-1.323A3.501 3.501 0 0 0 7.355 15H4.25A2.25 2.25 0 0 1 2 12.75v-8.5Zm1.5 0a.75.75 0 0 1 .75-.75h11.5a.75.75 0 0 1 .75.75v7.5a.75.75 0 0 1-.75.75H4.25a.75.75 0 0 1-.75-.75v-7.5Z" clip-rule="evenodd" />
-              </svg>
-              Mostrar en planta
-            </button>
-          }
-
-          @if (
-            p.estado.nombre !== 'DESPACHADO' &&
-            p.estado.nombre !== 'CANCELADO' &&
-            auth.tienePermiso('GESTIONAR_PEDIDOS')
-          ) {
-            <button
-              type="button"
-              (click)="definirObjetivo.emit(p)"
-              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control border border-ui-bordeFuerte bg-ui-tarjeta text-ui-texto hover:bg-ui-sutil hover:border-marca-acento text-xs font-semibold shadow-sm cursor-pointer active:scale-[0.98] transition"
-            >
-              Objetivo hoy
-            </button>
-          }
-
-          @if (auth.tienePermiso('GESTIONAR_PEDIDOS')) {
-            <button
-              type="button"
-              (click)="editar.emit(p)"
-              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control border border-ui-bordeFuerte bg-ui-tarjeta text-ui-texto hover:bg-ui-sutil hover:border-marca-acento text-xs font-semibold shadow-sm cursor-pointer active:scale-[0.98] transition"
-            >
-              Editar
-            </button>
-          }
-        </div>
-
-        <!-- Acciones principales (botones sólidos elevados) -->
-        <div class="flex items-center gap-2 flex-wrap">
-          @if (
-            p.estado.nombre !== 'DESPACHADO' &&
-            p.estado.nombre !== 'CANCELADO' &&
-            auth.tienePermiso('REGISTRAR_DESPACHOS')
-          ) {
-            <button
-              type="button"
-              (click)="despachar.emit(p)"
-              class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-control bg-estado-info hover:opacity-90 text-white text-xs font-bold shadow-sm cursor-pointer active:scale-[0.98] transition"
-            >
-              Registrar despacho
-            </button>
-          }
-
-          <a
-            [routerLink]="['/pedidos', p.id]"
-            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-control bg-marca-acento hover:bg-marca-acentoHover text-white text-xs font-bold shadow-sm cursor-pointer active:scale-[0.98] transition"
+      <div class="flex items-center gap-3.5">
+        @if (
+          p.estado.nombre !== 'DESPACHADO' &&
+          p.estado.nombre !== 'CANCELADO' &&
+          p.resumen.totalPendienteFabricar > 0 &&
+          auth.tienePermiso('GESTIONAR_PEDIDOS') &&
+          !(enPlantaAhora() && origenPlanta() === 'COLA_MANUAL')
+        ) {
+          <button
+            type="button"
+            [disabled]="actualizandoPlanta()"
+            (click)="alClickMostrarEnPlanta($event)"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-control border border-marca-primario bg-ui-tarjeta text-marca-primario hover:bg-marca-primario hover:text-white text-sm font-bold shadow-sm active:scale-[0.98] disabled:opacity-50 transition"
           >
-            Detalle / Historial
-          </a>
-        </div>
+            Mostrar en planta
+          </button>
+        }
+
+        <span class="text-sm font-bold text-marca-acento group-hover:translate-x-0.5 transition-transform">
+          Ver detalle →
+        </span>
       </div>
     </div>
   </article>

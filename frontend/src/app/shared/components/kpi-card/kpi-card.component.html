@@ -3,15 +3,11 @@
     type="button"
     (click)="seleccionar.emit()"
     [attr.aria-pressed]="activo()"
-    class="w-full text-left p-5 rounded-tarjeta border transition hover:border-marca-primario"
-    [class]="
-      activo()
-        ? 'border-marca-primario bg-marca-primarioSuave text-marca-primarioOscuro ring-2 ring-marca-primario/20'
-        : 'border-ui-borde bg-ui-tarjeta text-ui-texto'
-    "
+    class="w-full text-left p-5 rounded-tarjeta border transition"
+    [class]="claseEstadoInteractivo()"
   >
     <div class="text-4xl font-extrabold tabular-nums" [class]="claseValor()">{{ valor() }}</div>
-    <div class="text-sm font-semibold mt-1 opacity-85">{{ etiqueta() }}</div>
+    <div class="text-sm font-semibold mt-1 opacity-90">{{ etiqueta() }}</div>
     @if (subtitulo()) {
       <div class="text-xs text-ui-textoSuave mt-1">{{ subtitulo() }}</div>
     }

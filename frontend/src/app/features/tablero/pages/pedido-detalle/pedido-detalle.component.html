@@ -1,46 +1,146 @@
 <div class="min-h-screen bg-ui-fondo flex flex-col">
   <app-navbar />
 
-  <main class="max-w-[1400px] w-full mx-auto px-6 py-7 flex-1">
-    <div class="mb-5 flex items-center justify-between">
-      <a routerLink="/" class="text-sm font-semibold text-marca-acento hover:underline">
+  <main class="max-w-[1440px] w-full mx-auto px-6 lg:px-8 py-8 flex-1 flex flex-col gap-7">
+    <!-- Barra superior: botón prominente para volver + acciones del pedido -->
+    <div class="flex items-center justify-between gap-4 flex-wrap">
+      <a
+        routerLink="/"
+        class="inline-flex items-center gap-2 px-4 py-2.5 rounded-control border border-ui-bordeFuerte bg-ui-tarjeta hover:bg-ui-sutil text-marca-acento text-sm font-bold shadow-sm transition"
+      >
         ← Volver al tablero
       </a>
+
       @if (pedido(); as p) {
-        <button
-          type="button"
-          (click)="darDeBajaPedido(p.id)"
-          class="px-3.5 py-1.5 rounded-control border border-estado-peligro/40 text-estado-peligro text-xs font-semibold hover:bg-estado-peligroSuave"
-        >
-          Archivar pedido (borrado lógico)
-        </button>
+        <div class="flex items-center gap-3 flex-wrap">
+          @if (
+            pedidoAbierto() &&
+            p.resumen.totalPendienteFabricar > 0 &&
+            auth.tienePermiso('GESTIONAR_PEDIDOS') &&
+            !(enPlantaAhora() && origenPlanta() === 'COLA_MANUAL')
+          ) {
+            <button
+              type="button"
+              [disabled]="actualizandoPlanta()"
+              (click)="mostrarEnPlanta()"
+              class="px-4 py-2.5 rounded-control border border-marca-primario bg-ui-tarjeta text-marca-primario hover:bg-marca-primario hover:text-white text-sm font-bold shadow-sm disabled:opacity-50 transition"
+            >
+              Mostrar en planta
+            </button>
+          }
+
+          @if (pedidoAbierto() && auth.tienePermiso('GESTIONAR_PEDIDOS')) {
+            <button
+              type="button"
+              (click)="abrirObjetivoHoy()"
+              class="px-4 py-2.5 rounded-control border border-ui-bordeFuerte bg-ui-tarjeta text-ui-texto hover:bg-ui-sutil hover:border-marca-acento text-sm font-semibold shadow-sm transition"
+            >
+              Objetivo hoy
+            </button>
+          }
+
+          @if (auth.tienePermiso('GESTIONAR_PEDIDOS')) {
+            <button
+              type="button"
+              (click)="abrirEditar()"
+              class="px-4 py-2.5 rounded-control border border-ui-bordeFuerte bg-ui-tarjeta text-ui-texto hover:bg-ui-sutil hover:border-marca-acento text-sm font-semibold shadow-sm transition"
+            >
+              Editar pedido
+            </button>
+          }
+
+          @if (pedidoAbierto() && auth.tienePermiso('REGISTRAR_DESPACHOS')) {
+            <button
+              type="button"
+              (click)="abrirDespacho()"
+              class="px-4 py-2.5 rounded-control bg-estado-info hover:opacity-90 text-white text-sm font-bold shadow-sm transition"
+            >
+              Registrar despacho
+            </button>
+          }
+
+          @if (auth.tienePermiso('GESTIONAR_PEDIDOS')) {
+            <button
+              type="button"
+              (click)="abrirConfirmarEliminar()"
+              class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-control border border-estado-peligro/50 bg-ui-tarjeta text-estado-peligro text-sm font-bold hover:bg-estado-peligro hover:text-white shadow-sm transition"
+            >
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <path fill-rule="evenodd" d="M8.75 1A2.75 2.75 0 0 0 6 3.75v.443c-.795.077-1.584.176-2.365.298a.75.75 0 1 0 .23 1.482l.149-.022.841 10.518A2.75 2.75 0 0 0 7.596 19h4.807a2.75 2.75 0 0 0 2.742-2.53l.841-10.52.149.023a.75.75 0 0 0 .23-1.482A41.03 41.03 0 0 0 14 4.193V3.75A2.75 2.75 0 0 0 11.25 1h-2.5ZM10 4c.84 0 1.673.025 2.5.075V3.75c0-.69-.56-1.25-1.25-1.25h-2.5c-.69 0-1.25.56-1.25 1.25v.325C8.327 4.025 9.16 4 10 4ZM8.58 7.72a.75.75 0 0 0-1.5.06l.3 7.5a.75.75 0 1 0 1.5-.06l-.3-7.5Zm4.34.06a.75.75 0 1 0-1.5-.06l-.3 7.5a.75.75 0 1 0 1.5.06l.3-7.5Z" clip-rule="evenodd" />
+              </svg>
+              Eliminar pedido
+            </button>
+          }
+        </div>
       }
     </div>
 
     @if (cargando()) {
-      <div class="bg-ui-tarjeta border border-ui-borde rounded-tarjeta p-12 text-center text-ui-textoSuave">
+      <div class="bg-ui-tarjeta border border-ui-borde rounded-tarjeta p-12 text-center text-base text-ui-textoSuave">
         Cargando detalle del pedido...
       </div>
     } @else {
       @if (pedido(); as p) {
-        <div class="bg-ui-tarjeta border border-ui-borde rounded-tarjeta p-6 shadow-sm mb-6 space-y-5">
-          <div class="flex items-start justify-between gap-4">
-            <div>
-              <div class="flex items-center gap-3">
-                <h1 class="text-3xl font-extrabold text-marca-acento">{{ p.cliente.nombre }}</h1>
-                <span class="font-mono text-sm px-2.5 py-0.5 rounded bg-ui-fondo text-ui-textoSuave">{{ p.codigo }}</span>
-                <span class="text-xs font-bold px-2.5 py-1 rounded bg-ui-fondo text-ui-texto">{{ p.estado.nombre }}</span>
+        <!-- Tarjeta principal del pedido con secciones bien separadas -->
+        <section class="bg-ui-tarjeta border border-ui-borde rounded-tarjeta p-7 lg:p-8 shadow-sm flex flex-col gap-7">
+          <!-- Cabecera: Cliente + metadatos + estado y resumen global -->
+          <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-5 pb-6 border-b border-ui-borde">
+            <div class="space-y-2.5 min-w-0">
+              <div class="flex items-center gap-3 flex-wrap">
+                <h1 class="text-4xl font-black text-marca-acento tracking-tight leading-none">
+                  {{ p.cliente.nombre }}
+                </h1>
+                <span class="font-mono text-sm font-semibold px-3 py-1 rounded-full bg-ui-fondo text-ui-textoSuave">
+                  {{ p.codigo }}
+                </span>
+                <app-badge-plazo
+                  [diasRestantes]="p.resumen.diasRestantes"
+                  [despachado]="p.estado.nombre === 'DESPACHADO'"
+                />
+                @if (enPlantaAhora()) {
+                  <span class="inline-flex items-center gap-1.5 text-sm font-semibold px-3 py-1 rounded-full bg-marca-acentoSuave text-marca-acento">
+                    <span class="w-2 h-2 rounded-full bg-estado-exito animate-pulse"></span>
+                    {{ origenPlanta() === 'COLA_MANUAL' ? 'En Planta y TV · #1' : 'En Planta y TV · Auto' }}
+                  </span>
+                } @else if (posicionCola() !== null) {
+                  <span class="text-sm font-semibold px-3 py-1 rounded-full bg-marca-acentoSuave text-marca-acento">
+                    Cola planta · #{{ posicionCola() }}
+                  </span>
+                }
               </div>
-              <p class="text-xs text-ui-textoSuave mt-1">
-                Creado por {{ p.creadoPor.nombre }} · {{ formatFechaHora(p.creadoEn) }}
+
+              <p class="text-sm text-ui-textoSuave">
+                Creado por <strong class="font-semibold text-ui-texto">{{ p.creadoPor.nombre }}</strong>
+                · {{ formatFechaHora(p.creadoEn) }}
+                @if (p.resumen.ultimoAvanceEn) {
+                  <span> · Último avance: {{ formatFechaHora(p.resumen.ultimoAvanceEn) }}</span>
+                }
               </p>
+
+              @if (p.resumen.motivoAlerta) {
+                <p class="text-sm text-estado-aviso font-semibold">{{ p.resumen.motivoAlerta }}</p>
+              }
+
               @if (p.observaciones) {
-                <p class="text-sm text-ui-texto mt-2">{{ p.observaciones }}</p>
+                <p class="text-base text-ui-texto pt-1">{{ p.observaciones }}</p>
               }
             </div>
-            <app-badge-alerta [alerta]="p.resumen.alerta" [etiqueta]="p.resumen.etiquetaAlerta" />
+
+            <div class="flex items-center gap-5 shrink-0 flex-wrap">
+              <div class="text-right tabular-nums">
+                <div class="text-3xl font-black text-marca-acento leading-none">
+                  {{ p.resumen.porcentajeFabricado }}%
+                </div>
+                <div class="text-sm text-ui-textoSuave font-medium mt-1">
+                  {{ formatNum(p.resumen.totalFabricado) }} / {{ formatNum(p.resumen.totalPedido) }} fabricadas
+                </div>
+              </div>
+
+              <app-badge-alerta [alerta]="p.resumen.alerta" [etiqueta]="p.resumen.etiquetaAlerta" />
+            </div>
           </div>
 
+          <!-- Línea de tiempo con aire -->
           <app-timeline-pedido
             [fechaInicio]="p.fechaInicio"
             [fechaEntrega]="p.fechaEntrega"
@@ -48,59 +148,108 @@
             [despachado]="p.estado.nombre === 'DESPACHADO'"
           />
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            @for (item of p.items; track item.id) {
-              <div class="p-4 rounded-control border border-ui-borde bg-ui-sutil space-y-2">
-                <div class="flex items-baseline justify-between">
-                  <div class="font-bold text-marca-acento text-lg">{{ item.productoNombre }}</div>
-                  <div class="text-sm font-bold tabular-nums">
-                    {{ formatNum(item.fabricado) }} / {{ formatNum(item.cantidadPedida) }}
-                  </div>
-                </div>
-                <app-barra-progreso
-                  [porcentajeFabricado]="item.porcentajeFabricado"
-                  [porcentajeDespachado]="item.porcentajeDespachado"
-                />
-                <div class="flex justify-between text-xs text-ui-textoSuave tabular-nums">
-                  <span>Despachado: <strong class="text-estado-info">{{ formatNum(item.despachado) }}</strong></span>
-                  <span>Listo en planta: <strong class="text-estado-exito">{{ formatNum(item.listoEnPlanta) }}</strong></span>
-                  <span>Pendiente: <strong>{{ formatNum(item.pendienteFabricar) }}</strong></span>
-                </div>
-              </div>
-            }
-          </div>
-        </div>
+          <!-- Productos del pedido -->
+          <div class="space-y-4">
+            <h2 class="text-sm font-extrabold uppercase tracking-wider text-ui-textoSuave">
+              Productos del pedido ({{ p.items.length }})
+            </h2>
 
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              @for (item of p.items; track item.id) {
+                <div class="p-5 lg:p-6 rounded-tarjeta border border-ui-borde bg-ui-sutil flex flex-col gap-4">
+                  <div class="flex items-baseline justify-between gap-4">
+                    <div class="font-extrabold text-marca-acento text-xl leading-snug">
+                      {{ item.productoNombre }}
+                    </div>
+                    <div class="text-base font-bold tabular-nums text-marca-acento shrink-0">
+                      <span class="text-xl font-black">{{ formatNum(item.fabricado) }}</span>
+                      <span class="text-ui-textoSuave font-semibold">
+                        / {{ formatNum(item.cantidadPedida) }}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-3.5">
+                    <div class="flex-1">
+                      <app-barra-progreso
+                        [porcentajeFabricado]="item.porcentajeFabricado"
+                        [porcentajeDespachado]="item.porcentajeDespachado"
+                        altura="lg"
+                      />
+                    </div>
+                    <span class="text-base font-extrabold tabular-nums text-marca-acento w-12 text-right">
+                      {{ item.porcentajeFabricado }}%
+                    </span>
+                  </div>
+
+                  <div class="flex items-center justify-between text-sm text-ui-textoSuave tabular-nums flex-wrap gap-3">
+                    <div class="flex items-center gap-5 flex-wrap">
+                      <span>
+                        Despachado:
+                        <strong class="text-estado-info font-bold">{{ formatNum(item.despachado) }}</strong>
+                      </span>
+                      <span>
+                        Listo en planta:
+                        <strong class="text-estado-exito font-bold">{{ formatNum(item.listoEnPlanta) }}</strong>
+                      </span>
+                      <span>
+                        Pendiente:
+                        <strong class="text-ui-texto font-bold">{{ formatNum(item.pendienteFabricar) }}</strong>
+                      </span>
+                    </div>
+                    @if (item.fabricadoHoy > 0) {
+                      <span class="font-bold text-marca-acento">
+                        Hoy: +{{ formatNum(item.fabricadoHoy) }}
+                      </span>
+                    }
+                  </div>
+
+                  @if (item.objetivoHoy) {
+                    <app-objetivo-hoy [objetivo]="item.objetivoHoy" />
+                  }
+                </div>
+              }
+            </div>
+          </div>
+        </section>
+
+        <!-- Historiales con tipografía y espaciado amplios -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <section class="bg-ui-tarjeta border border-ui-borde rounded-tarjeta p-6 shadow-sm">
-            <h2 class="text-lg font-bold text-marca-acento mb-4">Historial de avances de producción</h2>
+          <section class="bg-ui-tarjeta border border-ui-borde rounded-tarjeta p-6 lg:p-7 shadow-sm">
+            <h2 class="text-xl font-extrabold text-marca-acento mb-5">
+              Historial de avances de producción
+            </h2>
             @if (p.historialAvances.length === 0) {
-              <p class="text-sm text-ui-textoSuave">Sin avances registrados.</p>
+              <p class="text-base text-ui-textoSuave">Sin avances registrados.</p>
             } @else {
               <div class="overflow-x-auto">
                 <table class="w-full text-sm">
-                  <thead class="text-left text-xs uppercase text-ui-textoSuave border-b border-ui-borde">
+                  <thead class="text-left text-xs font-bold uppercase tracking-wider text-ui-textoSuave border-b border-ui-borde">
                     <tr>
-                      <th class="py-2 pr-3">Fecha y hora</th>
-                      <th class="py-2 pr-3">Producto</th>
-                      <th class="py-2 pr-3">Operario</th>
-                      <th class="py-2 pr-3 text-right">Cantidad</th>
-                      <th class="py-2 text-right">Acción</th>
+                      <th class="py-3 pr-4">Fecha y hora</th>
+                      <th class="py-3 pr-4">Producto</th>
+                      <th class="py-3 pr-4">Operario</th>
+                      <th class="py-3 pr-4 text-right">Cantidad</th>
+                      <th class="py-3 text-right">Acción</th>
                     </tr>
                   </thead>
-                  <tbody class="divide-y divide-ui-borde/60">
+                  <tbody class="divide-y divide-ui-borde/70">
                     @for (av of p.historialAvances; track av.id) {
                       <tr [class]="av.activo ? '' : 'opacity-45 line-through bg-ui-sutil'">
-                        <td class="py-2.5 pr-3 text-xs tabular-nums">{{ formatFechaHora(av.creadoEn) }}</td>
-                        <td class="py-2.5 pr-3 font-medium">{{ av.productoNombre }}</td>
-                        <td class="py-2.5 pr-3">{{ av.usuarioNombre }}</td>
-                        <td class="py-2.5 pr-3 text-right font-bold tabular-nums">+{{ formatNum(av.cantidad) }}</td>
-                        <td class="py-2.5 text-right">
+                        <td class="py-3.5 pr-4 text-sm text-ui-textoSuave tabular-nums whitespace-nowrap">
+                          {{ formatFechaHora(av.creadoEn) }}
+                        </td>
+                        <td class="py-3.5 pr-4 font-semibold text-ui-texto">{{ av.productoNombre }}</td>
+                        <td class="py-3.5 pr-4 text-ui-texto">{{ av.usuarioNombre }}</td>
+                        <td class="py-3.5 pr-4 text-right text-base font-extrabold text-marca-acento tabular-nums">
+                          +{{ formatNum(av.cantidad) }}
+                        </td>
+                        <td class="py-3.5 text-right whitespace-nowrap">
                           @if (av.activo) {
                             <button
                               type="button"
                               (click)="anularAvance(av.id)"
-                              class="text-xs font-semibold text-estado-peligro hover:underline"
+                              class="text-sm font-bold text-estado-peligro hover:underline"
                             >
                               Anular
                             </button>
@@ -108,12 +257,12 @@
                             <button
                               type="button"
                               (click)="reactivarAvance(av.id)"
-                              class="text-xs font-semibold text-estado-exito hover:underline"
+                              class="text-sm font-bold text-estado-exito hover:underline"
                             >
                               Reactivar
                             </button>
                           } @else {
-                            <span class="text-xs text-ui-textoSuave">Anulado</span>
+                            <span class="text-sm text-ui-textoSuave">Anulado</span>
                           }
                         </td>
                       </tr>
@@ -124,45 +273,47 @@
             }
           </section>
 
-          <section class="bg-ui-tarjeta border border-ui-borde rounded-tarjeta p-6 shadow-sm">
-            <h2 class="text-lg font-bold text-marca-acento mb-4">Historial de despachos</h2>
+          <section class="bg-ui-tarjeta border border-ui-borde rounded-tarjeta p-6 lg:p-7 shadow-sm">
+            <h2 class="text-xl font-extrabold text-marca-acento mb-5">Historial de despachos</h2>
             @if (p.historialDespachos.length === 0) {
-              <p class="text-sm text-ui-textoSuave">Sin despachos registrados aún.</p>
+              <p class="text-base text-ui-textoSuave">Sin despachos registrados aún.</p>
             } @else {
               <div class="overflow-x-auto">
                 <table class="w-full text-sm">
-                  <thead class="text-left text-xs uppercase text-ui-textoSuave border-b border-ui-borde">
+                  <thead class="text-left text-xs font-bold uppercase tracking-wider text-ui-textoSuave border-b border-ui-borde">
                     <tr>
-                      <th class="py-2 pr-3">Fecha</th>
-                      <th class="py-2 pr-3">Producto</th>
-                      <th class="py-2 pr-3">Remito / Nota</th>
-                      <th class="py-2 pr-3 text-right">Cant.</th>
-                      <th class="py-2 text-right">Acción</th>
+                      <th class="py-3 pr-4">Fecha</th>
+                      <th class="py-3 pr-4">Producto</th>
+                      <th class="py-3 pr-4">Remito / Nota</th>
+                      <th class="py-3 pr-4 text-right">Cant.</th>
+                      <th class="py-3 text-right">Acción</th>
                     </tr>
                   </thead>
-                  <tbody class="divide-y divide-ui-borde/60">
+                  <tbody class="divide-y divide-ui-borde/70">
                     @for (d of p.historialDespachos; track d.id) {
                       <tr [class]="d.activo ? '' : 'opacity-45 line-through bg-ui-sutil'">
-                        <td class="py-2.5 pr-3 text-xs tabular-nums">{{ formatFechaHora(d.fechaDespacho) }}</td>
-                        <td class="py-2.5 pr-3 font-medium">{{ d.productoNombre }}</td>
-                        <td class="py-2.5 pr-3 text-xs">
+                        <td class="py-3.5 pr-4 text-sm text-ui-textoSuave tabular-nums whitespace-nowrap">
+                          {{ formatFechaHora(d.fechaDespacho) }}
+                        </td>
+                        <td class="py-3.5 pr-4 font-semibold text-ui-texto">{{ d.productoNombre }}</td>
+                        <td class="py-3.5 pr-4 text-sm">
                           @if (d.numeroRemito) {
-                            <div class="font-mono font-semibold">{{ d.numeroRemito }}</div>
+                            <div class="font-mono font-bold text-ui-texto">{{ d.numeroRemito }}</div>
                           }
                           @if (d.observacion) {
                             <div class="text-ui-textoSuave">{{ d.observacion }}</div>
                           }
-                          <div class="text-ui-textoSuave/75">Por {{ d.usuarioNombre }}</div>
+                          <div class="text-xs text-ui-textoSuave mt-0.5">Por {{ d.usuarioNombre }}</div>
                         </td>
-                        <td class="py-2.5 pr-3 text-right font-bold text-estado-info tabular-nums">
+                        <td class="py-3.5 pr-4 text-right text-base font-extrabold text-estado-info tabular-nums">
                           {{ formatNum(d.cantidad) }}
                         </td>
-                        <td class="py-2.5 text-right">
+                        <td class="py-3.5 text-right whitespace-nowrap">
                           @if (d.activo) {
                             <button
                               type="button"
                               (click)="anularDespacho(d.id)"
-                              class="text-xs font-semibold text-estado-peligro hover:underline"
+                              class="text-sm font-bold text-estado-peligro hover:underline"
                             >
                               Anular
                             </button>
@@ -170,12 +321,12 @@
                             <button
                               type="button"
                               (click)="reactivarDespacho(d.id)"
-                              class="text-xs font-semibold text-estado-exito hover:underline"
+                              class="text-sm font-bold text-estado-exito hover:underline"
                             >
                               Reactivar
                             </button>
                           } @else {
-                            <span class="text-xs text-ui-textoSuave">Anulado</span>
+                            <span class="text-sm text-ui-textoSuave">Anulado</span>
                           }
                         </td>
                       </tr>
@@ -189,4 +340,42 @@
       }
     }
   </main>
+
+  <app-pedido-form-modal
+    [abierto]="modalEditarAbierto()"
+    [pedido]="pedido()"
+    [clientes]="clientes()"
+    [productos]="productos()"
+    [estados]="estados()"
+    (cerrar)="modalEditarAbierto.set(false)"
+    (guardado)="alGuardarEdicion()"
+  />
+
+  <app-despacho-modal
+    [abierto]="modalDespachoAbierto()"
+    [pedido]="pedido()"
+    (cerrar)="modalDespachoAbierto.set(false)"
+    (registrado)="alRegistrarDespacho()"
+  />
+
+  <app-objetivo-hoy-modal
+    [abierto]="modalObjetivoAbierto()"
+    [pedido]="pedido()"
+    (cerrar)="modalObjetivoAbierto.set(false)"
+    (guardado)="alGuardarObjetivo()"
+  />
+
+  @if (pedido(); as p) {
+    <app-confirmar-modal
+      [abierto]="modalEliminarAbierto()"
+      [titulo]="'Eliminar pedido ' + p.codigo"
+      subtitulo="Borrado lógico"
+      [mensaje]="'¿Seguro que querés eliminar el pedido de ' + p.cliente.nombre + '?'"
+      detalle="Dejará de aparecer en el tablero, planta y TV. El registro se conserva inactivo en la base de datos."
+      textoConfirmar="Sí, eliminar pedido"
+      [cargando]="eliminando()"
+      (cancelar)="modalEliminarAbierto.set(false)"
+      (confirmar)="confirmarEliminarPedido()"
+    />
+  }
 </div>

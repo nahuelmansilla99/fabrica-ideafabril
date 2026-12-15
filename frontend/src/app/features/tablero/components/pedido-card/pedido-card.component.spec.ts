@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { PedidoResumenDto } from '../../../../core/models/api.models';
 import { AuthService } from '../../../../core/services/auth.service';
 import { PedidoCardComponent } from './pedido-card.component';
@@ -68,27 +68,35 @@ describe('PedidoCardComponent', () => {
     }).compileComponents();
   });
 
-  it('renderiza cliente, código, producto y emite eventos de edición y despacho', () => {
+  it('muestra la tarjeta minimalista, navega al detalle al hacer clic y permite Mostrar en planta sin navegar', () => {
+    const router = TestBed.inject(Router);
+    const navSpy = jest.spyOn(router, 'navigate').mockResolvedValue(true);
+
     const fixture = TestBed.createComponent(PedidoCardComponent);
     fixture.componentRef.setInput('pedido', PEDIDO_MOCK);
     fixture.detectChanges();
 
-    const spyEditar = jest.fn();
     const spyMostrarEnPlanta = jest.fn();
-    fixture.componentInstance.editar.subscribe(spyEditar);
     fixture.componentInstance.mostrarEnPlanta.subscribe(spyMostrarEnPlanta);
 
-    const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    const el = fixture.nativeElement as HTMLElement;
+    const texto = el.textContent ?? '';
     expect(texto).toContain('EDEMSA');
     expect(texto).toContain('IF-0001');
+    expect(texto).toContain('En producción');
     expect(texto).toContain('Tapa rectangular');
+    expect(texto).toContain('500');
+    expect(texto).toContain('1.000');
 
-    const botones = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
-    botones.find((b) => b.textContent?.includes('Editar'))?.click();
-    expect(spyEditar).toHaveBeenCalledWith(PEDIDO_MOCK);
-
-    botones.find((b) => b.textContent?.includes('Mostrar en planta'))?.click();
+    const btnPlanta = Array.from(el.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Mostrar en planta'),
+    );
+    btnPlanta?.click();
     expect(spyMostrarEnPlanta).toHaveBeenCalledWith(PEDIDO_MOCK);
+    expect(navSpy).not.toHaveBeenCalled();
+
+    el.querySelector('article')?.click();
+    expect(navSpy).toHaveBeenCalledWith(['/pedidos', PEDIDO_MOCK.id]);
   });
 
   it('oculta el botón Mostrar en planta cuando ya está fijado en planta manualmente', () => {
@@ -99,7 +107,7 @@ describe('PedidoCardComponent', () => {
     fixture.detectChanges();
 
     const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(texto).toContain('En Planta y TV · #1');
+    expect(texto).toContain('En Planta (#1)');
     expect(texto).not.toContain('Mostrar en planta');
   });
 });

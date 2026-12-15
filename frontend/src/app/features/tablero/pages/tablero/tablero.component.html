@@ -1,12 +1,12 @@
 <div class="min-h-screen bg-ui-fondo flex flex-col">
   <app-navbar />
 
-  <main class="max-w-[1600px] w-full mx-auto px-6 py-7 flex-1 space-y-6">
+  <main class="max-w-[1600px] w-full mx-auto px-6 py-7 flex-1 flex flex-col gap-6">
     <div class="flex items-end justify-between gap-4">
       <div>
         <h1 class="text-4xl font-extrabold text-marca-acento tracking-tight">Tablero de entregas</h1>
         <p class="text-sm text-ui-textoSuave mt-1">
-          Seguimiento en tiempo real de pedidos multi-producto, avances de planta y despachos parciales.
+          Hacé clic en cualquier entrega para ver su detalle, editarla, definir objetivo o registrar despachos.
         </p>
       </div>
       <div class="flex items-center gap-3">
@@ -31,7 +31,7 @@
       (abrirOrdenarCola)="abrirOrdenarCola()"
     />
 
-    <div class="grid grid-cols-4 gap-4">
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
       <app-kpi-card
         etiqueta="Pedidos abiertos"
         [valor]="kpis().abiertos"
@@ -95,7 +95,8 @@
           formControlName="estadoId"
           class="px-3.5 py-2 rounded-control border border-ui-bordeFuerte text-sm bg-ui-tarjeta"
         >
-          <option value="">Todos los estados</option>
+          <option value="">Solo abiertos</option>
+          <option [value]="estadoFiltroTodos">Todos (incluye cerrados)</option>
           @for (e of estados(); track e.id) {
             <option [value]="e.id">{{ e.nombre }}</option>
           }
@@ -134,9 +135,6 @@
             [posicionCola]="posicionesCola().get(pedido.id) ?? null"
             [origenPlanta]="vistaPlanta()?.origenSeleccion ?? null"
             [actualizandoPlanta]="actualizandoPlantaId() === pedido.id"
-            (editar)="abrirEditarPedido($event)"
-            (despachar)="abrirDespacho($event)"
-            (definirObjetivo)="abrirObjetivoHoy($event)"
             (mostrarEnPlanta)="mostrarEnPlanta($event)"
           />
         }
@@ -146,26 +144,12 @@
 
   <app-pedido-form-modal
     [abierto]="modalPedidoAbierto()"
-    [pedido]="pedidoEditando()"
+    [pedido]="null"
     [clientes]="clientes()"
     [productos]="productos()"
     [estados]="estados()"
     (cerrar)="modalPedidoAbierto.set(false)"
     (guardado)="alGuardarPedido()"
-  />
-
-  <app-despacho-modal
-    [abierto]="modalDespachoAbierto()"
-    [pedido]="pedidoDespachando()"
-    (cerrar)="modalDespachoAbierto.set(false)"
-    (registrado)="alRegistrarDespacho()"
-  />
-
-  <app-objetivo-hoy-modal
-    [abierto]="modalObjetivoAbierto()"
-    [pedido]="pedidoObjetivo()"
-    (cerrar)="modalObjetivoAbierto.set(false)"
-    (guardado)="alGuardarObjetivo()"
   />
 
   <app-cola-planta-modal

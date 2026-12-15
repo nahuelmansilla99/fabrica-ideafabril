@@ -1,1 +1,3 @@
-/* Tokens de diseño centralizados en src/styles.css */
+:host {
+  display: block;
+}
