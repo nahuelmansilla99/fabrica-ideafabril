@@ -1,1 +1,54 @@
-/* Estilos locales de PedidoFormModalComponent */
+/* Estilos locales de PedidoFormModalComponent usando variables CSS del tema */
+
+.campo-control:focus {
+  outline: none;
+  border-color: rgb(var(--color-marca-acento));
+  box-shadow: 0 0 0 3px rgb(var(--color-marca-acento) / 0.14);
+}
+
+.campo-grupo:focus-within {
+  border-color: rgb(var(--color-marca-acento));
+  box-shadow: 0 0 0 3px rgb(var(--color-marca-acento) / 0.14);
+}
+
+/* Ocultar flechas nativas de inputs numéricos para mantener tipografía limpia */
+.sin-flechas::-webkit-outer-spin-button,
+.sin-flechas::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.sin-flechas {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.linea-animada {
+  animation: aparecerLinea 160ms ease-out;
+}
+
+@keyframes aparecerLinea {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.spinner-boton {
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 9999px;
+  border: 2px solid rgb(var(--color-superficie-tarjeta) / 0.35);
+  border-top-color: rgb(var(--color-superficie-tarjeta));
+  animation: girarSpinner 0.7s linear infinite;
+}
+
+@keyframes girarSpinner {
+  to {
+    transform: rotate(360deg);
+  }
+}

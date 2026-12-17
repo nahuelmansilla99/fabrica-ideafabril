@@ -22,6 +22,8 @@ import { AlertaBannerComponent } from '../../../../shared/components/alerta-bann
 import { ModalComponent } from '../../../../shared/components/modal/modal.component';
 import { extraerMensajeError, formatNumero } from '../../../../shared/utils/formato.util';
 
+const SEGUNDOS_AUTO_BLOQUEO = 60;
+
 @Component({
   selector: 'app-carga-avance-modal',
   standalone: true,
@@ -60,8 +62,9 @@ export class CargaAvanceModalComponent implements OnDestroy {
   readonly operarioVerificadoNombre = signal('');
   readonly guardando = signal(false);
   readonly error = signal<string | null>(null);
-  readonly segundosRestantes = signal(25);
+  readonly segundosRestantes = signal(SEGUNDOS_AUTO_BLOQUEO);
 
+  readonly atajosBultos: readonly number[] = [1, 2, 3, 5, 10];
   readonly formatNum = formatNumero;
   private lockInterval?: ReturnType<typeof setInterval>;
 
@@ -134,20 +137,24 @@ export class CargaAvanceModalComponent implements OnDestroy {
     const maximo = this.item()?.pendienteFabricar;
     const siguiente = maximo !== undefined ? Math.min(actual + delta, maximo) : actual + delta;
     this.formCantidad.controls.cantidad.setValue(siguiente);
-    this.segundosRestantes.set(25);
+    this.reiniciarAutoBloqueo();
   }
 
   completarRestante(): void {
     const maximo = this.item()?.pendienteFabricar ?? 0;
     if (maximo > 0) {
       this.formCantidad.controls.cantidad.setValue(maximo);
-      this.segundosRestantes.set(25);
+      this.reiniciarAutoBloqueo();
     }
   }
 
   limpiarCantidad(): void {
     this.formCantidad.controls.cantidad.setValue(0);
-    this.segundosRestantes.set(25);
+    this.reiniciarAutoBloqueo();
+  }
+
+  reiniciarAutoBloqueo(): void {
+    this.segundosRestantes.set(SEGUNDOS_AUTO_BLOQUEO);
   }
 
   async guardar(): Promise<void> {
@@ -198,7 +205,7 @@ export class CargaAvanceModalComponent implements OnDestroy {
 
   private iniciarAutoBloqueo(): void {
     this.detenerAutoBloqueo();
-    this.segundosRestantes.set(25);
+    this.segundosRestantes.set(SEGUNDOS_AUTO_BLOQUEO);
     this.lockInterval = setInterval(() => {
       const siguiente = this.segundosRestantes() - 1;
       if (siguiente <= 0) {

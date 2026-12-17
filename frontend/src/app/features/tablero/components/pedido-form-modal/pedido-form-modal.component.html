@@ -1,22 +1,141 @@
 <app-modal
   [abierto]="abierto()"
-  [titulo]="pedido() ? 'Editar pedido ' + pedido()?.codigo : 'Nuevo pedido multi-producto'"
-  tamano="xl"
+  [subtitulo]="pedido() ? 'Edición de orden' : 'Nueva orden de producción'"
+  [titulo]="pedido() ? 'Editar pedido #' + pedido()?.codigo : 'Cargar nuevo pedido'"
+  tamano="2xl"
   variante="acento"
   (cerrar)="cerrar.emit()"
 >
   <form [formGroup]="form" (ngSubmit)="guardar()" class="space-y-5">
-    <app-alerta-banner tipo="error" [mensaje]="error()" />
+    <app-alerta-banner
+      tipo="error"
+      [mensaje]="error()"
+      [cerrable]="true"
+      (cerrar)="limpiarError()"
+    />
 
-    <div class="grid grid-cols-2 gap-4">
-      <div>
-        <label for="ped-cliente" class="block text-sm font-semibold text-marca-acento mb-1">
+    <!-- Resumen en vivo -->
+    <div
+      class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-control border border-marca-acento/15 bg-marca-acentoSuave/45"
+    >
+      <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+        <span
+          class="inline-flex items-center px-2.5 py-1 rounded-control text-sm font-mono font-bold tracking-tight"
+          [class]="
+            codigoPreview()
+              ? 'bg-marca-acento text-white'
+              : 'bg-ui-tarjeta text-ui-textoSuave border border-dashed border-ui-bordeFuerte'
+          "
+        >
+          #{{ codigoPreview() || 'Sin número' }}
+        </span>
+
+        <span class="text-base font-bold text-ui-texto truncate">
+          {{ clienteSeleccionadoNombre() || 'Seleccioná un cliente' }}
+        </span>
+
+        @if (plazoResumen().entregaTexto) {
+          <span
+            class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold"
+            [class]="
+              plazoResumen().invalido
+                ? 'bg-estado-peligroSuave text-estado-peligro'
+                : 'bg-ui-tarjeta text-ui-textoSuave border border-ui-borde'
+            "
+          >
+            @if (plazoResumen().invalido) {
+              Plazo inválido
+            } @else if (plazoResumen().diasCorridos === 0) {
+              Entrega hoy ({{ plazoResumen().entregaTexto }})
+            } @else {
+              {{ plazoResumen().diasCorridos }} días · {{ plazoResumen().diasHabiles }} hábiles
+            }
+          </span>
+        }
+      </div>
+
+      <div class="flex items-center gap-3 text-right shrink-0 tabular-nums">
+        <div>
+          <span class="text-base font-extrabold text-marca-acento">
+            {{ formatNumero(totalesProductos().totalUnidades) }} u.
+          </span>
+          <span class="text-sm text-ui-textoSuave ml-1.5">
+            · {{ totalesProductos().cantidadLineas }}
+            {{ totalesProductos().cantidadLineas === 1 ? 'producto' : 'productos' }}
+          </span>
+        </div>
+        @if (totalesProductos().totalBultos !== null) {
+          <span
+            class="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-control bg-ui-tarjeta border border-ui-borde text-xs font-semibold text-ui-textoSuave"
+          >
+            {{ formatearTotalBultos(totalesProductos().totalBultos!) }}
+          </span>
+        }
+      </div>
+    </div>
+
+    <!-- Fila 1: Número de pedido + Cliente (+ Estado en edición) -->
+    <div class="grid grid-cols-1 sm:grid-cols-12 gap-4">
+      <div [class]="pedido() ? 'sm:col-span-4' : 'sm:col-span-5'">
+        <label for="ped-codigo" class="block text-sm font-semibold text-marca-acento mb-1.5">
+          Número de pedido <span class="text-estado-peligro">*</span>
+        </label>
+        <div
+          class="campo-grupo flex items-center rounded-control border bg-ui-tarjeta transition"
+          [class]="
+            form.controls.codigo.touched && form.controls.codigo.invalid
+              ? 'border-estado-peligro bg-estado-peligroSuave/20'
+              : 'border-ui-bordeFuerte'
+          "
+        >
+          <span
+            class="pl-3 pr-2.5 py-2 text-base font-mono font-bold text-ui-textoSuave select-none border-r border-ui-borde bg-ui-sutil rounded-l-control"
+          >
+            #
+          </span>
+          <input
+            id="ped-codigo"
+            type="text"
+            inputmode="numeric"
+            maxlength="30"
+            autocomplete="off"
+            formControlName="codigo"
+            placeholder="Ej. 1045"
+            class="w-full px-3 py-2 bg-transparent font-mono font-bold text-ui-texto text-base focus:outline-none"
+          />
+          @if (form.controls.codigo.valid && codigoPreview()) {
+            <span class="pr-3 text-estado-exito" aria-hidden="true">
+              <svg class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
+                <path
+                  fill-rule="evenodd"
+                  d="M16.704 5.29a1 1 0 0 1 .006 1.414l-7.2 7.25a1 1 0 0 1-1.42 0l-3.8-3.82a1 1 0 1 1 1.42-1.41l3.09 3.106 6.49-6.535a1 1 0 0 1 1.414-.005Z"
+                  clip-rule="evenodd"
+                />
+              </svg>
+            </span>
+          }
+        </div>
+        @if (form.controls.codigo.touched && form.controls.codigo.errors) {
+          <p class="mt-1 text-xs font-medium text-estado-peligro">
+            @if (form.controls.codigo.errors['required']) {
+              Ingresá el número de pedido.
+            } @else if (form.controls.codigo.errors['soloNumeros']) {
+              Ingresá solo números.
+            } @else if (form.controls.codigo.errors['maxlength']) {
+              Máximo 30 dígitos.
+            }
+          </p>
+        }
+      </div>
+
+      <div [class]="pedido() ? 'sm:col-span-5' : 'sm:col-span-7'">
+        <label for="ped-cliente" class="block text-sm font-semibold text-marca-acento mb-1.5">
           Empresa cliente <span class="text-estado-peligro">*</span>
         </label>
         <select
           id="ped-cliente"
           formControlName="clienteId"
-          class="w-full px-3 py-2 rounded-control border border-ui-bordeFuerte bg-ui-tarjeta"
+          class="campo-control w-full px-3.5 py-2 rounded-control border border-ui-bordeFuerte bg-ui-tarjeta text-[15px] font-medium text-ui-texto"
         >
           <option value="">Seleccionar cliente...</option>
           @for (c of clientes(); track c.id) {
@@ -26,14 +145,14 @@
       </div>
 
       @if (pedido()) {
-        <div>
-          <label for="ped-estado" class="block text-sm font-semibold text-marca-acento mb-1">
+        <div class="sm:col-span-3">
+          <label for="ped-estado" class="block text-sm font-semibold text-marca-acento mb-1.5">
             Estado
           </label>
           <select
             id="ped-estado"
             formControlName="estadoId"
-            class="w-full px-3 py-2 rounded-control border border-ui-bordeFuerte bg-ui-tarjeta"
+            class="campo-control w-full px-3.5 py-2 rounded-control border border-ui-bordeFuerte bg-ui-tarjeta text-[15px] font-medium text-ui-texto"
           >
             @for (e of estados(); track e.id) {
               <option [value]="e.id">{{ e.nombre }}</option>
@@ -43,187 +162,281 @@
       }
     </div>
 
-    <div class="grid grid-cols-2 gap-4">
+    <!-- Fila 2: Fechas -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <div>
-        <label for="ped-inicio" class="block text-sm font-semibold text-marca-acento mb-1">
+        <label for="ped-inicio" class="block text-sm font-semibold text-marca-acento mb-1.5">
           Fecha de inicio <span class="text-estado-peligro">*</span>
         </label>
         <input
           id="ped-inicio"
           type="date"
           formControlName="fechaInicio"
-          class="w-full px-3 py-2 rounded-control border border-ui-bordeFuerte"
+          class="campo-control w-full px-3.5 py-2 rounded-control border border-ui-bordeFuerte bg-ui-tarjeta text-[15px] text-ui-texto tabular-nums"
         />
       </div>
+
       <div>
-        <label for="ped-entrega" class="block text-sm font-semibold text-marca-acento mb-1">
+        <label for="ped-entrega" class="block text-sm font-semibold text-marca-acento mb-1.5">
           Fecha de entrega <span class="text-estado-peligro">*</span>
         </label>
         <input
           id="ped-entrega"
           type="date"
           formControlName="fechaEntrega"
-          class="w-full px-3 py-2 rounded-control border border-ui-bordeFuerte"
+          class="campo-control w-full px-3.5 py-2 rounded-control border bg-ui-tarjeta text-[15px] text-ui-texto tabular-nums"
+          [class]="
+            plazoResumen().invalido
+              ? 'border-estado-peligro bg-estado-peligroSuave/20'
+              : 'border-ui-bordeFuerte'
+          "
         />
       </div>
     </div>
 
-    <!-- Objetivo diario opcional -->
-    <div class="p-4 rounded-control border border-ui-borde bg-ui-sutil space-y-3">
-      <div class="text-sm font-bold text-marca-acento">Objetivo de producción diario (opcional)</div>
-      <div class="grid grid-cols-3 gap-2.5">
-        <label
-          class="p-3 rounded-control border cursor-pointer text-xs transition"
-          [class]="
-            form.controls.metaTipo.value === ''
-              ? 'border-marca-acento bg-marca-acentoSuave/70 text-marca-acento'
-              : 'border-ui-borde bg-ui-tarjeta text-ui-textoSuave'
-          "
-        >
-          <input type="radio" formControlName="metaTipo" value="" class="mr-1.5" />
-          <strong class="block text-sm mt-1">Sin objetivo</strong>
-          <span class="block mt-0.5">Solo sigue el avance total contra el plazo.</span>
-        </label>
-
-        <label
-          class="p-3 rounded-control border cursor-pointer text-xs transition"
-          [class]="
-            form.controls.metaTipo.value === 'HOY'
-              ? 'border-marca-acento bg-marca-acentoSuave/70 text-marca-acento'
-              : 'border-ui-borde bg-ui-tarjeta text-ui-textoSuave'
-          "
-        >
-          <input type="radio" formControlName="metaTipo" value="HOY" class="mr-1.5" />
-          <strong class="block text-sm mt-1">Objetivo puntual del día</strong>
-          <span class="block mt-0.5">Ej. hacer 50 tapas hoy; al llegar se marca cumplido y mañana desaparece.</span>
-        </label>
-
-        <label
-          class="p-3 rounded-control border cursor-pointer text-xs transition"
-          [class]="
-            form.controls.metaTipo.value === 'DIARIO_HABIL'
-              ? 'border-marca-acento bg-marca-acentoSuave/70 text-marca-acento'
-              : 'border-ui-borde bg-ui-tarjeta text-ui-textoSuave'
-          "
-        >
-          <input type="radio" formControlName="metaTipo" value="DIARIO_HABIL" class="mr-1.5" />
-          <strong class="block text-sm mt-1">Automático por días hábiles</strong>
-          <span class="block mt-0.5">Divide lo pendiente por los días hábiles (lun–vie) que quedan.</span>
-        </label>
-      </div>
-
-      @if (form.controls.metaTipo.value === 'HOY') {
-        <div class="pt-1 max-w-xs">
-          <label for="ped-meta-fecha" class="block text-xs font-semibold text-ui-textoSuave mb-1">
-            Día del objetivo (por defecto hoy)
-          </label>
-          <input
-            id="ped-meta-fecha"
-            type="date"
-            formControlName="metaFecha"
-            class="w-full px-3 py-2 rounded-control border border-ui-bordeFuerte text-sm bg-ui-tarjeta"
-          />
-        </div>
-      }
-    </div>
-
-    <!-- Productos multi-línea -->
-    <div>
-      <div class="flex items-center justify-between mb-2">
+    <!-- Productos -->
+    <div class="pt-4 border-t border-ui-borde/80 space-y-2.5">
+      <div class="flex items-center justify-between gap-2">
         <span class="text-sm font-bold text-marca-acento">Productos del pedido</span>
         <button
           type="button"
           (click)="agregarLinea()"
-          class="px-3 py-1 rounded-control bg-marca-acentoSuave text-marca-acento text-xs font-bold hover:opacity-85"
+          [disabled]="!hayProductosDisponibles()"
+          class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-control bg-marca-acento hover:bg-marca-acentoHover text-white text-sm font-bold shadow-sm transition disabled:opacity-40 disabled:cursor-not-allowed"
         >
-          + Agregar otro producto
+          <svg class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path
+              d="M10.75 4.75a.75.75 0 0 0-1.5 0v4.5h-4.5a.75.75 0 0 0 0 1.5h4.5v4.5a.75.75 0 0 0 1.5 0v-4.5h4.5a.75.75 0 0 0 0-1.5h-4.5v-4.5Z"
+            />
+          </svg>
+          Agregar producto
         </button>
       </div>
 
-      <div formArrayName="items" class="space-y-2.5">
+      <div formArrayName="items" class="space-y-2.5 max-h-48 overflow-y-auto pr-0.5">
         @for (linea of itemsArray.controls; track $index; let idx = $index) {
           <div
             [formGroupName]="idx"
-            class="grid grid-cols-12 gap-2.5 items-end p-3 rounded-control border border-ui-borde bg-ui-tarjeta"
+            class="linea-animada grid grid-cols-12 gap-2.5 items-center p-2.5 rounded-control border border-ui-borde bg-ui-sutil/60"
           >
-            <div [class]="form.controls.metaTipo.value === 'HOY' ? 'col-span-6' : 'col-span-8'">
-              <label class="block text-xs font-semibold text-ui-textoSuave mb-1">Producto</label>
+            <div
+              [class]="
+                form.controls.metaTipo.value === 'HOY'
+                  ? 'col-span-12 sm:col-span-6'
+                  : itemsArray.length > 1
+                    ? 'col-span-12 sm:col-span-7'
+                    : 'col-span-12 sm:col-span-8'
+              "
+            >
               <select
                 formControlName="productoId"
-                class="w-full px-3 py-2 rounded-control border border-ui-bordeFuerte text-sm bg-ui-tarjeta"
+                aria-label="Producto"
+                class="campo-control w-full px-3 py-2 rounded-control border border-ui-bordeFuerte text-[15px] font-medium text-ui-texto bg-ui-tarjeta"
               >
                 <option value="">Seleccionar producto...</option>
                 @for (p of productos(); track p.id) {
-                  <option [value]="p.id">{{ p.nombre }}</option>
+                  <option [value]="p.id" [disabled]="productoUsadoEnOtraLinea(p.id, idx)">
+                    {{ p.nombre }}
+                    @if (productoUsadoEnOtraLinea(p.id, idx)) {
+                      (ya agregado)
+                    }
+                  </option>
                 }
               </select>
             </div>
-            <div class="col-span-3">
-              <label class="block text-xs font-semibold text-ui-textoSuave mb-1">Cantidad pedida</label>
-              <input
-                type="number"
-                min="1"
-                formControlName="cantidadPedida"
-                class="w-full px-3 py-2 rounded-control border border-ui-bordeFuerte text-sm"
-              />
+
+            <div
+              [class]="
+                form.controls.metaTipo.value === 'HOY'
+                  ? itemsArray.length > 1
+                    ? 'col-span-5 sm:col-span-3'
+                    : 'col-span-6 sm:col-span-3'
+                  : itemsArray.length > 1
+                    ? 'col-span-10 sm:col-span-4'
+                    : 'col-span-12 sm:col-span-4'
+              "
+            >
+              <div class="campo-grupo flex items-center rounded-control border border-ui-bordeFuerte bg-ui-tarjeta">
+                <input
+                  type="number"
+                  min="1"
+                  formControlName="cantidadPedida"
+                  aria-label="Cantidad pedida"
+                  class="sin-flechas w-full px-3 py-2 bg-transparent text-[15px] font-bold text-ui-texto tabular-nums focus:outline-none"
+                />
+                @if (infoBultosLinea(idx); as bultos) {
+                  <span
+                    class="pr-2.5 text-xs font-medium text-ui-textoSuave whitespace-nowrap select-none tabular-nums"
+                  >
+                    {{ bultos }}
+                  </span>
+                } @else {
+                  <span class="pr-3 text-xs font-semibold text-ui-textoSuave select-none">u.</span>
+                }
+              </div>
             </div>
+
             @if (form.controls.metaTipo.value === 'HOY') {
-              <div class="col-span-2">
-                <label class="block text-xs font-semibold text-estado-aviso mb-1">Objetivo hoy</label>
+              <div [class]="itemsArray.length > 1 ? 'col-span-5 sm:col-span-2' : 'col-span-6 sm:col-span-3'">
                 <input
                   type="number"
                   min="1"
                   formControlName="metaCantidad"
-                  placeholder="Ej. 50"
-                  class="w-full px-3 py-2 rounded-control border border-estado-aviso/50 text-sm"
+                  placeholder="Obj. hoy"
+                  aria-label="Objetivo hoy"
+                  class="campo-control sin-flechas w-full px-3 py-2 rounded-control border text-[15px] font-bold text-ui-texto tabular-nums"
+                  [class]="
+                    faltaObjetivoHoy()
+                      ? 'border-estado-aviso bg-estado-avisoSuave/40'
+                      : 'border-estado-aviso/60 bg-estado-avisoSuave/20'
+                  "
                 />
               </div>
             }
-            <div class="col-span-1 text-right">
-              @if (itemsArray.length > 1) {
+
+            @if (itemsArray.length > 1) {
+              <div class="col-span-2 sm:col-span-1 flex justify-end">
                 <button
                   type="button"
                   (click)="quitarLinea(idx)"
-                  class="px-2.5 py-2 rounded-control text-estado-peligro hover:bg-estado-peligroSuave text-xs font-bold"
-                  title="Quitar línea"
+                  class="p-2 rounded-control text-ui-textoSuave hover:text-estado-peligro hover:bg-estado-peligroSuave/70 transition"
+                  title="Quitar producto"
+                  aria-label="Quitar producto"
                 >
-                  ✕
+                  <svg class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                    <path
+                      fill-rule="evenodd"
+                      d="M8.75 2.75a.75.75 0 0 0-.75.75V4h4v-.5a.75.75 0 0 0-.75-.75h-2.5ZM6.5 4v-.5A2.25 2.25 0 0 1 8.75 1.25h2.5A2.25 2.25 0 0 1 13.5 3.5V4h2.75a.75.75 0 0 1 0 1.5h-.56l-.84 10.08A2.25 2.25 0 0 1 12.61 17.75H7.39a2.25 2.25 0 0 1-2.24-2.17L4.31 5.5h-.56a.75.75 0 0 1 0-1.5H6.5Zm2.25 4.25a.75.75 0 0 0-1.5 0v5.5a.75.75 0 0 0 1.5 0v-5.5Zm4 0a.75.75 0 0 0-1.5 0v5.5a.75.75 0 0 0 1.5 0v-5.5Z"
+                      clip-rule="evenodd"
+                    />
+                  </svg>
                 </button>
-              }
-            </div>
+              </div>
+            }
           </div>
         }
       </div>
     </div>
 
+    <!-- Objetivo diario (control segmentado) -->
+    <div class="pt-4 border-t border-ui-borde/80 space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="text-sm font-bold text-marca-acento">
+          Objetivo diario <span class="font-normal text-ui-textoSuave">(opcional)</span>
+        </span>
+
+        @if (form.controls.metaTipo.value === 'HOY') {
+          <div class="flex items-center gap-2">
+            <label for="ped-meta-fecha" class="text-sm font-semibold text-estado-aviso">Día:</label>
+            <input
+              id="ped-meta-fecha"
+              type="date"
+              formControlName="metaFecha"
+              class="campo-control px-2.5 py-1 rounded-control border border-estado-aviso/50 text-sm bg-ui-tarjeta tabular-nums"
+            />
+          </div>
+        } @else if (
+          form.controls.metaTipo.value === 'DIARIO_HABIL' && totalesProductos().ritmoDiarioEstimado
+        ) {
+          <span class="text-sm font-semibold text-estado-info tabular-nums">
+            ~{{ formatNumero(totalesProductos().ritmoDiarioEstimado!) }} u./día hábil
+          </span>
+        }
+      </div>
+
+      <div
+        class="grid grid-cols-3 gap-1.5 p-1 rounded-control bg-ui-sutil border border-ui-borde"
+        role="radiogroup"
+        aria-label="Tipo de objetivo diario"
+      >
+        <label
+          class="flex items-center justify-center py-2 px-3 rounded-control text-sm font-semibold cursor-pointer transition text-center"
+          [class]="
+            form.controls.metaTipo.value === ''
+              ? 'bg-marca-acento text-white shadow-sm'
+              : 'text-ui-textoSuave hover:text-ui-texto'
+          "
+        >
+          <input type="radio" formControlName="metaTipo" value="" class="sr-only" />
+          Sin objetivo
+        </label>
+
+        <label
+          class="flex items-center justify-center py-2 px-3 rounded-control text-sm font-semibold cursor-pointer transition text-center"
+          [class]="
+            form.controls.metaTipo.value === 'HOY'
+              ? 'bg-marca-acento text-white shadow-sm'
+              : 'text-ui-textoSuave hover:text-ui-texto'
+          "
+        >
+          <input type="radio" formControlName="metaTipo" value="HOY" class="sr-only" />
+          Puntual del día
+        </label>
+
+        <label
+          class="flex items-center justify-center py-2 px-3 rounded-control text-sm font-semibold cursor-pointer transition text-center"
+          [class]="
+            form.controls.metaTipo.value === 'DIARIO_HABIL'
+              ? 'bg-marca-acento text-white shadow-sm'
+              : 'text-ui-textoSuave hover:text-ui-texto'
+          "
+        >
+          <input type="radio" formControlName="metaTipo" value="DIARIO_HABIL" class="sr-only" />
+          Automático hábil
+        </label>
+      </div>
+    </div>
+
+    <!-- Observaciones -->
     <div>
-      <label for="ped-obs" class="block text-sm font-semibold text-marca-acento mb-1">
-        Observaciones (opcional)
+      <label for="ped-obs" class="block text-sm font-semibold text-marca-acento mb-1.5">
+        Observaciones <span class="font-normal text-ui-textoSuave">(opcional)</span>
       </label>
       <textarea
         id="ped-obs"
         formControlName="observaciones"
         rows="2"
-        class="w-full px-3 py-2 rounded-control border border-ui-bordeFuerte text-sm"
+        class="campo-control w-full px-3.5 py-2 rounded-control border border-ui-bordeFuerte bg-ui-tarjeta text-[15px] text-ui-texto placeholder:text-ui-textoSuave/70 resize-none"
         placeholder="Indicaciones de embalaje, prioridad o entrega..."
       ></textarea>
     </div>
 
-    <div class="flex items-center justify-end gap-3 pt-3 border-t border-ui-borde">
-      <button
-        type="button"
-        (click)="cerrar.emit()"
-        class="px-4 py-2 rounded-control border border-ui-bordeFuerte text-sm font-semibold text-ui-texto"
-      >
-        Cancelar
-      </button>
-      <button
-        type="submit"
-        [disabled]="guardando() || form.invalid"
-        class="px-6 py-2 rounded-control bg-marca-acento hover:bg-marca-acentoHover text-white text-sm font-bold disabled:opacity-50"
-      >
-        {{ guardando() ? 'Guardando...' : 'Guardar pedido' }}
-      </button>
+    <!-- Footer -->
+    <div class="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-ui-borde">
+      <div class="flex items-center gap-2 text-sm">
+        <span
+          class="w-2.5 h-2.5 rounded-full shrink-0"
+          [class]="mensajeEstadoFormulario().listo ? 'bg-estado-exito' : 'bg-estado-aviso'"
+        ></span>
+        <span
+          class="font-medium"
+          [class]="mensajeEstadoFormulario().listo ? 'text-estado-exito' : 'text-ui-textoSuave'"
+        >
+          {{ mensajeEstadoFormulario().texto }}
+        </span>
+      </div>
+
+      <div class="flex items-center gap-3 ml-auto">
+        <button
+          type="button"
+          (click)="cerrar.emit()"
+          class="px-4 py-2 rounded-control border border-ui-bordeFuerte bg-ui-tarjeta hover:bg-ui-sutil text-sm font-semibold text-ui-texto transition"
+        >
+          Cancelar
+        </button>
+        <button
+          type="submit"
+          [disabled]="!puedeGuardar()"
+          class="inline-flex items-center gap-2 px-5 py-2 rounded-control bg-marca-acento hover:bg-marca-acentoHover text-white text-sm font-bold shadow-sm transition disabled:opacity-45 disabled:cursor-not-allowed"
+        >
+          @if (guardando()) {
+            <span class="spinner-boton" aria-hidden="true"></span>
+            Guardando...
+          } @else {
+            {{ pedido() ? 'Guardar cambios' : 'Crear pedido' }}
+          }
+        </button>
+      </div>
     </div>
   </form>
 </app-modal>

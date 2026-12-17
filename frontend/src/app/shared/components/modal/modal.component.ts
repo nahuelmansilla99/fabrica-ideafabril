@@ -7,7 +7,7 @@ import {
   output,
 } from '@angular/core';
 
-export type TamanoModal = 'md' | 'lg' | 'xl';
+export type TamanoModal = 'md' | 'lg' | 'xl' | '2xl';
 export type VarianteModal = 'acento' | 'primario' | 'info';
 
 @Component({
@@ -33,6 +33,8 @@ export class ModalComponent {
         return 'max-w-lg';
       case 'xl':
         return 'max-w-3xl';
+      case '2xl':
+        return 'max-w-4xl';
       default:
         return 'max-w-2xl';
     }

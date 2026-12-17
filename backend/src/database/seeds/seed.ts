@@ -11,7 +11,10 @@ import {
   Rol,
   Usuario,
 } from '../entities';
-import { ESTADOS_BASE, ROLES_BASE } from '../../common/constants/dominio.constants';
+import {
+  ESTADOS_BASE,
+  ROLES_BASE,
+} from '../../common/constants/dominio.constants';
 import { PERMISOS_POR_ROL_BASE } from '../../common/constants/permisos.constants';
 
 async function runSeed() {
@@ -41,7 +44,8 @@ async function runSeed() {
       },
       {
         nombre: ROLES_BASE.ESTACION_PLANTA,
-        descripcion: 'Cuenta dedicada para mantener abierta la PC fija del centro de producción',
+        descripcion:
+          'Cuenta dedicada para mantener abierta la PC fija del centro de producción',
         permisos: PERMISOS_POR_ROL_BASE.ESTACION_PLANTA,
       },
     ];
@@ -60,9 +64,18 @@ async function runSeed() {
 
     // 2. Catálogo base obligatorio de estados
     const estadosSeed = [
-      { nombre: ESTADOS_BASE.ABIERTO, descripcion: 'Pedido activo en producción o pendiente de despacho' },
-      { nombre: ESTADOS_BASE.PARCIAL, descripcion: 'Pedido con al menos un despacho parcial registrado' },
-      { nombre: ESTADOS_BASE.DESPACHADO, descripcion: 'Pedido despachado en su totalidad' },
+      {
+        nombre: ESTADOS_BASE.ABIERTO,
+        descripcion: 'Pedido activo en producción o pendiente de despacho',
+      },
+      {
+        nombre: ESTADOS_BASE.PARCIAL,
+        descripcion: 'Pedido con al menos un despacho parcial registrado',
+      },
+      {
+        nombre: ESTADOS_BASE.DESPACHADO,
+        descripcion: 'Pedido despachado en su totalidad',
+      },
       { nombre: ESTADOS_BASE.CANCELADO, descripcion: 'Pedido cancelado' },
     ];
 
@@ -76,15 +89,40 @@ async function runSeed() {
     }
 
     // 3. Único usuario inicial obligatorio: SYSADMIN
-    const sysadminPassword = process.env.SEED_SYSADMIN_PASSWORD ?? 'IdeaFabril2026!';
-    let sysadmin = await usuarioRepo.findOne({ where: { usuario: 'sysadmin' } });
+    const esProd = process.env.NODE_ENV === 'production';
+    const sysadminPassword = process.env.SEED_SYSADMIN_PASSWORD?.trim();
+    const sysadminPin = process.env.SEED_SYSADMIN_PIN?.trim() || null;
+
+    if (sysadminPin && !/^\d{4,6}$/.test(sysadminPin)) {
+      throw new Error(
+        'SEED_SYSADMIN_PIN debe contener entre 4 y 6 dígitos numéricos.',
+      );
+    }
+
+    let sysadmin = await usuarioRepo.findOne({
+      where: { usuario: 'sysadmin' },
+    });
     if (!sysadmin) {
+      if (!sysadminPassword) {
+        if (esProd) {
+          throw new Error(
+            'Definí SEED_SYSADMIN_PASSWORD en el entorno antes de ejecutar el seed en producción.',
+          );
+        }
+      }
+      const passwordFinal = sysadminPassword || 'IdeaFabril2026!';
+      if (esProd && passwordFinal.length < 10) {
+        throw new Error(
+          'SEED_SYSADMIN_PASSWORD en producción debe tener al menos 10 caracteres.',
+        );
+      }
+
       sysadmin = await usuarioRepo.save(
         usuarioRepo.create({
           nombre: 'Sistemas (Sysadmin)',
           usuario: 'sysadmin',
-          passwordHash: await argon2.hash(sysadminPassword),
-          pinHash: await argon2.hash('1111'),
+          passwordHash: await argon2.hash(passwordFinal),
+          pinHash: sysadminPin ? await argon2.hash(sysadminPin) : null,
           rolId: rolesMap.get(ROLES_BASE.SYSADMIN)!.id,
           activo: true,
         }),
@@ -107,7 +145,10 @@ async function runSeed() {
   }
 }
 
-async function seedDatosDemo(rolesMap: Map<string, Rol>, estadosMap: Map<string, Estado>) {
+async function seedDatosDemo(
+  rolesMap: Map<string, Rol>,
+  estadosMap: Map<string, Estado>,
+) {
   const usuarioRepo = AppDataSource.getRepository(Usuario);
   const clienteRepo = AppDataSource.getRepository(Cliente);
   const productoRepo = AppDataSource.getRepository(Producto);
@@ -116,15 +157,22 @@ async function seedDatosDemo(rolesMap: Map<string, Rol>, estadosMap: Map<string,
   const avanceRepo = AppDataSource.getRepository(AvanceProduccion);
   const despachoRepo = AppDataSource.getRepository(Despacho);
 
-  const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? 'AdminFabril2026!';
+  const esProd = process.env.NODE_ENV === 'production';
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD?.trim();
+  if (esProd && !adminPassword) {
+    throw new Error(
+      'Definí SEED_ADMIN_PASSWORD cuando SEED_DEMO_DATA=true en producción.',
+    );
+  }
+  const adminPasswordFinal = adminPassword || 'AdminFabril2026!';
   let admin = await usuarioRepo.findOne({ where: { usuario: 'admin' } });
   if (!admin) {
     admin = await usuarioRepo.save(
       usuarioRepo.create({
         nombre: 'Dirección (Admin)',
         usuario: 'admin',
-        passwordHash: await argon2.hash(adminPassword),
-        pinHash: await argon2.hash('2222'),
+        passwordHash: await argon2.hash(adminPasswordFinal),
+        pinHash: null,
         rolId: rolesMap.get(ROLES_BASE.ADMIN)!.id,
         activo: true,
       }),
@@ -171,8 +219,14 @@ async function seedDatosDemo(rolesMap: Map<string, Rol>, estadosMap: Map<string,
 
   const clientesSeed = [
     { nombre: 'EDEMSA', observaciones: 'Distribuidora eléctrica Mendoza' },
-    { nombre: 'EDEA', observaciones: 'Empresa Distribuidora de Energía Atlántica' },
-    { nombre: 'DELAP', observaciones: 'Distribuidora de Electricidad La Plata' },
+    {
+      nombre: 'EDEA',
+      observaciones: 'Empresa Distribuidora de Energía Atlántica',
+    },
+    {
+      nombre: 'DELAP',
+      observaciones: 'Distribuidora de Electricidad La Plata',
+    },
   ];
   const clientes: Cliente[] = [];
   for (const c of clientesSeed) {

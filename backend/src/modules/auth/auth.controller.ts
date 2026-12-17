@@ -10,7 +10,6 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { JwtService } from '@nestjs/jwt';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import {
@@ -32,7 +31,6 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly configService: ConfigService,
-    private readonly jwtService: JwtService,
   ) {}
 
   private cookieBaseOptions() {
@@ -52,7 +50,10 @@ export class AuthController {
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  async login(@Body() dto: LoginDto, @Res({ passthrough: true }) res: Response) {
+  async login(
+    @Body() dto: LoginDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     const { token, maxAgeMs, usuario } = await this.authService.login(dto);
     res.cookie(COOKIE_AUTH, token, {
       ...this.cookieBaseOptions(),
@@ -70,32 +71,22 @@ export class AuthController {
 
   @Get('me')
   @UseGuards(JwtAuthGuard)
-  me(@UsuarioActual() usuario: UsuarioSesion, @Req() req: Request) {
+  async me(@UsuarioActual() usuario: UsuarioSesion, @Req() req: Request) {
     const cookies = req.cookies as Record<string, string> | undefined;
-    let estacionPlantaAutorizada = false;
-    if (cookies?.[COOKIE_ESTACION_PLANTA]) {
-      try {
-        const payload = this.jwtService.verify<{ tipo?: string }>(cookies[COOKIE_ESTACION_PLANTA]);
-        estacionPlantaAutorizada = payload.tipo === 'ESTACION_PLANTA';
-      } catch {
-        estacionPlantaAutorizada = false;
-      }
-    }
+    const estacionToken = cookies?.[COOKIE_ESTACION_PLANTA];
+    const estacionPlantaAutorizada = estacionToken
+      ? await this.authService.verificarTokenEstacionPlanta(estacionToken)
+      : false;
     return { usuario, estacionPlantaAutorizada };
   }
 
   @Get('estacion-planta/estado')
-  estadoEstacion(@Req() req: Request) {
+  async estadoEstacion(@Req() req: Request) {
     const cookies = req.cookies as Record<string, string> | undefined;
-    let autorizada = false;
-    if (cookies?.[COOKIE_ESTACION_PLANTA]) {
-      try {
-        const payload = this.jwtService.verify<{ tipo?: string }>(cookies[COOKIE_ESTACION_PLANTA]);
-        autorizada = payload.tipo === 'ESTACION_PLANTA';
-      } catch {
-        autorizada = false;
-      }
-    }
+    const estacionToken = cookies?.[COOKIE_ESTACION_PLANTA];
+    const autorizada = estacionToken
+      ? await this.authService.verificarTokenEstacionPlanta(estacionToken)
+      : false;
     return { autorizada };
   }
 
@@ -103,8 +94,16 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(ROLES_BASE.SYSADMIN)
-  async autorizarEstacion(@Res({ passthrough: true }) res: Response) {
-    const token = await this.authService.generarTokenEstacionPlanta();
+  async autorizarEstacion(
+    @UsuarioActual() usuario: UsuarioSesion,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const userAgent = req.headers['user-agent'];
+    const token = await this.authService.autorizarEstacionPlanta(
+      usuario.id,
+      typeof userAgent === 'string' ? userAgent : undefined,
+    );
     res.cookie(COOKIE_ESTACION_PLANTA, token, {
       ...this.cookieBaseOptions(),
       maxAge: 365 * 24 * 60 * 60 * 1000,
@@ -116,9 +115,26 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(ROLES_BASE.SYSADMIN)
-  revocarEstacion(@Res({ passthrough: true }) res: Response) {
+  async revocarEstacion(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const cookies = req.cookies as Record<string, string> | undefined;
+    await this.authService.revocarEstacionPlantaPorToken(
+      cookies?.[COOKIE_ESTACION_PLANTA],
+    );
     res.clearCookie(COOKIE_ESTACION_PLANTA, this.cookieBaseOptions());
     return { autorizada: false };
+  }
+
+  @Post('estacion-planta/revocar-todas')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(ROLES_BASE.SYSADMIN)
+  async revocarTodasLasEstaciones(@Res({ passthrough: true }) res: Response) {
+    const revocadas = await this.authService.revocarTodasLasEstacionesPlanta();
+    res.clearCookie(COOKIE_ESTACION_PLANTA, this.cookieBaseOptions());
+    return { autorizada: false, revocadas };
   }
 
   @Post('validar-pin')

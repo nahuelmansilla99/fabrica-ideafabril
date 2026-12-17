@@ -1,1 +1,16 @@
 /* Estilos propios del visor fullscreen; los tokens de color viven en src/styles.css */
+
+.toast-flotante {
+  animation: entrarToast 180ms ease-out;
+}
+
+@keyframes entrarToast {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}

@@ -1,0 +1,344 @@
+jest.mock('@nestjs/config', () => ({
+  ConfigService: class MockConfigService {},
+}));
+
+jest.mock('@nestjs/passport', () => ({
+  PassportStrategy: (
+    StrategyClass: new (opts: unknown, verify: () => void) => object,
+  ) =>
+    class MockPassportStrategy extends StrategyClass {
+      readonly strategyOptions: Record<string, unknown>;
+      constructor(opts: Record<string, unknown>) {
+        super(opts, () => {});
+        this.strategyOptions = opts;
+      }
+    },
+}));
+
+jest.mock('@nestjs/jwt', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const jwt = require('jsonwebtoken') as {
+    sign: (payload: object, secret: string, options?: object) => string;
+    verify: (token: string, secret: string, options?: object) => unknown;
+  };
+  return {
+    JwtService: class MockJwtService {
+      private readonly secret: string;
+      constructor(opts?: { secret?: string }) {
+        this.secret = opts?.secret ?? '';
+      }
+      signAsync(payload: object, options?: object): Promise<string> {
+        return Promise.resolve(jwt.sign(payload, this.secret, options));
+      }
+      verify<T = unknown>(token: string, options?: object): T {
+        return jwt.verify(token, this.secret, options) as T;
+      }
+    },
+  };
+});
+
+import {
+  ExecutionContext,
+  HttpException,
+  HttpStatus,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
+import * as argon2 from 'argon2';
+import { Repository } from 'typeorm';
+import {
+  COOKIE_AUTH,
+  COOKIE_ESTACION_PLANTA,
+  JWT_AUDIENCE,
+  JWT_TOKEN_TIPO,
+  ROLES_BASE,
+} from '../../common/constants/dominio.constants';
+import { PERMISOS } from '../../common/constants/permisos.constants';
+import { EstacionPlantaGuard } from '../../common/guards/estacion-planta.guard';
+import { SesionTokenPayload } from '../../common/interfaces/usuario-sesion.interface';
+import { EstacionPlanta, Usuario } from '../../database/entities';
+import { AuthService } from './auth.service';
+import { JwtStrategy } from './jwt.strategy';
+import { LoginLockoutService } from './login-lockout.service';
+
+const TEST_SECRET = 'test-secret-muy-largo-para-suite-de-seguridad-2026';
+
+describe('Seguridad de Autenticación (JWT, Estación de Planta y Lockout)', () => {
+  let jwtService: JwtService;
+  let lockoutService: LoginLockoutService;
+  let usuarioRepo: {
+    createQueryBuilder: jest.Mock;
+    findOne: jest.Mock;
+  };
+  let estacionRepo: {
+    create: jest.Mock;
+    save: jest.Mock;
+    findOne: jest.Mock;
+    update: jest.Mock;
+  };
+  let authService: AuthService;
+  let jwtStrategy: JwtStrategy;
+  let estacionGuard: EstacionPlantaGuard;
+
+  const crearQbUsuario = (resultado: unknown) => ({
+    addSelect: jest.fn().mockReturnThis(),
+    innerJoinAndSelect: jest.fn().mockReturnThis(),
+    where: jest.fn().mockReturnThis(),
+    andWhere: jest.fn().mockReturnThis(),
+    getOne: jest.fn().mockResolvedValue(resultado),
+  });
+
+  beforeEach(() => {
+    jwtService = new JwtService({ secret: TEST_SECRET });
+    lockoutService = new LoginLockoutService();
+    usuarioRepo = {
+      createQueryBuilder: jest.fn(),
+      findOne: jest.fn(),
+    };
+    estacionRepo = {
+      create: jest.fn((x: unknown) => x),
+      save: jest.fn((x: Record<string, unknown>) =>
+        Promise.resolve({
+          ...x,
+          id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        }),
+      ),
+      findOne: jest.fn(),
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
+    };
+
+    authService = new AuthService(
+      usuarioRepo as unknown as Repository<Usuario>,
+      estacionRepo as unknown as Repository<EstacionPlanta>,
+      jwtService,
+      lockoutService,
+    );
+
+    const configService = {
+      get: jest.fn((key: string) =>
+        key === 'JWT_SECRET' ? TEST_SECRET : undefined,
+      ),
+    } as unknown as ConfigService;
+
+    jwtStrategy = new JwtStrategy(
+      configService,
+      usuarioRepo as unknown as Repository<Usuario>,
+    );
+    estacionGuard = new EstacionPlantaGuard(authService);
+  });
+
+  it('separa audiencias y tipos de JWT: un pinToken NO sirve como sesión ni un token de sesión sirve como pinToken', async () => {
+    const pinHash = await argon2.hash('1234');
+    const passwordHash = await argon2.hash('ClaveSegura2026!');
+    const sysadmin = {
+      id: '11111111-1111-4111-8111-111111111111',
+      nombre: 'Sysadmin',
+      usuario: 'sysadmin',
+      passwordHash,
+      pinHash,
+      rolId: '22222222-2222-4222-8222-222222222222',
+      activo: true,
+      rol: {
+        nombre: ROLES_BASE.SYSADMIN,
+        permisos: [
+          PERMISOS.ADMINISTRAR_SISTEMA,
+          PERMISOS.CARGAR_AVANCES_PLANTA,
+        ],
+        activo: true,
+      },
+    };
+
+    usuarioRepo.createQueryBuilder.mockReturnValue(crearQbUsuario(sysadmin));
+    usuarioRepo.findOne.mockResolvedValue(sysadmin);
+
+    const { pinToken } = await authService.validarPin({
+      usuarioId: sysadmin.id,
+      pin: '1234',
+    });
+
+    // El pinToken es válido solo como PIN_PLANTA
+    expect(authService.verificarPinToken(pinToken).sub).toBe(sysadmin.id);
+
+    // El pinToken es rechazado al verificar audiencia de SESION y en JwtStrategy.validate
+    expect(() =>
+      jwtService.verify<Record<string, unknown>>(pinToken, {
+        audience: JWT_AUDIENCE.SESION,
+      }),
+    ).toThrow();
+    await expect(
+      jwtStrategy.validate({
+        sub: sysadmin.id,
+        tipo: JWT_TOKEN_TIPO.PIN_PLANTA as unknown as typeof JWT_TOKEN_TIPO.SESION,
+      }),
+    ).rejects.toThrow(UnauthorizedException);
+
+    // El pinToken tampoco pasa EstacionPlantaGuard como cookie de sesión
+    expect(await authService.validarSesionActivaParaEstacion(pinToken)).toBe(
+      false,
+    );
+
+    // A la inversa, un token de SESION es rechazado por verificarPinToken
+    const { token: sessionToken } = await authService.login({
+      usuario: 'sysadmin',
+      password: 'ClaveSegura2026!',
+    });
+    expect(() => authService.verificarPinToken(sessionToken)).toThrow(
+      UnauthorizedException,
+    );
+
+    // Pero sí pasa JwtStrategy.validate con tipo SESION
+    const payloadSesion = jwtService.verify<Partial<SesionTokenPayload>>(
+      sessionToken,
+      {
+        audience: JWT_AUDIENCE.SESION,
+      },
+    );
+    const sesionValidada = await jwtStrategy.validate(payloadSesion);
+    expect(sesionValidada.id).toBe(sysadmin.id);
+    expect(sesionValidada.rolNombre).toBe(ROLES_BASE.SYSADMIN);
+  });
+
+  it('revoca estaciones de planta en base de datos e invalida cookies copiadas inmediatamente', async () => {
+    const tokenEstacion = await authService.autorizarEstacionPlanta(
+      '11111111-1111-4111-8111-111111111111',
+      'PC Planta 1',
+    );
+
+    estacionRepo.findOne.mockResolvedValue({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      activo: true,
+    });
+    expect(await authService.verificarTokenEstacionPlanta(tokenEstacion)).toBe(
+      true,
+    );
+
+    // Al revocar, se actualiza en DB
+    await authService.revocarEstacionPlantaPorToken(tokenEstacion);
+    expect(estacionRepo.update).toHaveBeenCalledWith(
+      { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', activo: true },
+      expect.objectContaining({ activo: false }),
+    );
+
+    // Una vez inactiva en DB, la cookie ya no autoriza acceso
+    estacionRepo.findOne.mockResolvedValue(null);
+    expect(await authService.verificarTokenEstacionPlanta(tokenEstacion)).toBe(
+      false,
+    );
+  });
+
+  it('EstacionPlantaGuard rechaza usuarios desactivados en DB aunque tengan JWT vigente', async () => {
+    const tokenSesion = await jwtService.signAsync(
+      {
+        sub: '33333333-3333-4333-8333-333333333333',
+        rolNombre: ROLES_BASE.ESTACION_PLANTA,
+        permisos: [PERMISOS.ACCESO_ESTACION_PLANTA],
+        tipo: JWT_TOKEN_TIPO.SESION,
+      },
+      { expiresIn: '365d', audience: JWT_AUDIENCE.SESION },
+    );
+
+    // Usuario inactivo en DB (findOne con activo: true devuelve null)
+    usuarioRepo.findOne.mockResolvedValue(null);
+
+    const ctx = {
+      switchToHttp: () => ({
+        getRequest: () => ({
+          cookies: {
+            [COOKIE_AUTH]: tokenSesion,
+            [COOKIE_ESTACION_PLANTA]: undefined,
+          },
+        }),
+      }),
+    } as unknown as ExecutionContext;
+
+    await expect(estacionGuard.canActivate(ctx)).rejects.toThrow(
+      UnauthorizedException,
+    );
+
+    // Si está activo en DB con permiso vigente, permite acceso
+    usuarioRepo.findOne.mockResolvedValue({
+      id: '33333333-3333-4333-8333-333333333333',
+      activo: true,
+      rol: {
+        nombre: ROLES_BASE.ESTACION_PLANTA,
+        permisos: [PERMISOS.ACCESO_ESTACION_PLANTA],
+        activo: true,
+      },
+    });
+    await expect(estacionGuard.canActivate(ctx)).resolves.toBe(true);
+  });
+
+  it('bloquea temporalmente login tras 5 intentos fallidos para el mismo usuario', async () => {
+    const passwordHash = await argon2.hash('ClaveCorrecta2026!');
+    usuarioRepo.createQueryBuilder.mockReturnValue(
+      crearQbUsuario({
+        id: '44444444-4444-4444-8444-444444444444',
+        nombre: 'Admin',
+        usuario: 'admin',
+        passwordHash,
+        rolId: '55555555-5555-4555-8555-555555555555',
+        activo: true,
+        rol: {
+          nombre: ROLES_BASE.ADMIN,
+          permisos: [PERMISOS.VER_TABLERO],
+          activo: true,
+        },
+      }),
+    );
+
+    for (let i = 0; i < 5; i++) {
+      await expect(
+        authService.login({ usuario: 'admin', password: 'incorrecta' }),
+      ).rejects.toThrow(UnauthorizedException);
+    }
+
+    // Al 6° intento, incluso con la clave correcta, responde 429 Too Many Requests
+    try {
+      await authService.login({
+        usuario: 'admin',
+        password: 'ClaveCorrecta2026!',
+      });
+      fail('Debería haber bloqueado el intento');
+    } catch (error) {
+      expect(error).toBeInstanceOf(HttpException);
+      expect((error as HttpException).getStatus()).toBe(
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+  });
+
+  it('bloquea temporalmente validarPin tras 5 intentos fallidos para el mismo usuarioId', async () => {
+    const pinHash = await argon2.hash('9876');
+    const operarioId = '66666666-6666-4666-8666-666666666666';
+    usuarioRepo.createQueryBuilder.mockReturnValue(
+      crearQbUsuario({
+        id: operarioId,
+        nombre: 'Operario',
+        pinHash,
+        activo: true,
+        rol: {
+          nombre: ROLES_BASE.PRODUCCION,
+          permisos: [PERMISOS.CARGAR_AVANCES_PLANTA],
+          activo: true,
+        },
+      }),
+    );
+
+    for (let i = 0; i < 5; i++) {
+      await expect(
+        authService.validarPin({ usuarioId: operarioId, pin: '0000' }),
+      ).rejects.toThrow(UnauthorizedException);
+    }
+
+    try {
+      await authService.validarPin({ usuarioId: operarioId, pin: '9876' });
+      fail('Debería haber bloqueado el PIN');
+    } catch (error) {
+      expect(error).toBeInstanceOf(HttpException);
+      expect((error as HttpException).getStatus()).toBe(
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+  });
+});

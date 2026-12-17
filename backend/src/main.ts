@@ -1,12 +1,24 @@
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 import { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
+import {
+  obtenerTrustProxyHops,
+  validarConfiguracionSeguridad,
+} from './config/security.config';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  validarConfiguracionSeguridad();
+
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  const trustProxy = obtenerTrustProxyHops();
+  if (trustProxy !== false) {
+    app.set('trust proxy', trustProxy);
+  }
 
   app.setGlobalPrefix('api');
 

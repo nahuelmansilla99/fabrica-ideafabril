@@ -3,7 +3,7 @@
     [abierto]="abierto()"
     [titulo]="itemSel.productoNombre"
     [subtitulo]="(pedido()?.cliente?.nombre ?? '') + ' · ' + (pedido()?.codigo ?? '')"
-    tamano="lg"
+    tamano="2xl"
     variante="acento"
     textoCerrar="Cerrar (Esc)"
     (cerrar)="manejarCerrar()"
@@ -68,35 +68,46 @@
         </div>
       } @else {
         <!-- PASO 2: Cantidad / Atajos de bultos -->
-        <form [formGroup]="formCantidad" (ngSubmit)="guardar()" class="space-y-5">
-          <div class="flex items-center justify-between px-4 py-2.5 rounded-control bg-estado-exitoSuave border border-estado-exito/30 text-estado-exito text-sm">
+        <form [formGroup]="formCantidad" (ngSubmit)="guardar()" class="space-y-6">
+          <div class="flex items-center justify-between px-4 py-3 rounded-control bg-estado-exitoSuave border border-estado-exito/30 text-estado-exito text-base">
             <span>
               Operario verificado: <strong>{{ operarioVerificadoNombre() }}</strong>
             </span>
             <span class="font-mono font-bold">Auto-bloqueo en {{ segundosRestantes() }}s</span>
           </div>
 
-          <div class="text-sm text-ui-textoSuave tabular-nums">
-            Estado actual: <strong class="text-marca-acento">{{ formatNum(itemSel.fabricado) }}</strong> /
-            {{ formatNum(itemSel.cantidadPedida) }} fabricadas (faltan
-            <strong>{{ formatNum(itemSel.pendienteFabricar) }}</strong>).
+          <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-control bg-ui-sutil border border-ui-borde text-base text-ui-textoSuave tabular-nums">
+            <div>
+              Estado actual: <strong class="text-marca-acento">{{ formatNum(itemSel.fabricado) }}</strong> /
+              {{ formatNum(itemSel.cantidadPedida) }} fabricadas (faltan
+              <strong class="text-ui-texto">{{ formatNum(itemSel.pendienteFabricar) }}</strong>).
+            </div>
+            @if (itemSel.pendienteFabricar > 0 && formCantidad.controls.cantidad.value !== itemSel.pendienteFabricar) {
+              <button
+                type="button"
+                (click)="completarRestante()"
+                class="px-4 py-2 rounded-control border border-marca-acento/35 bg-marca-acentoSuave text-marca-acento hover:bg-marca-acento hover:text-white text-sm font-bold transition shrink-0"
+              >
+                Completar restante ({{ formatNum(itemSel.pendienteFabricar) }})
+              </button>
+            }
           </div>
 
           @if (itemSel.unidadesPorBulto; as upb) {
             <div>
-              <div class="text-sm font-bold text-marca-acento mb-2">
+              <div class="text-base font-bold text-marca-acento mb-2.5">
                 Atajos rápidos por bulto ({{ upb }} tapas por bulto)
               </div>
-              <div class="grid grid-cols-4 gap-2.5">
-                @for (cantBultos of [1, 2, 3, 5]; track cantBultos) {
+              <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                @for (cantBultos of atajosBultos; track cantBultos) {
                   <button
                     type="button"
                     [disabled]="formCantidad.controls.cantidad.value >= itemSel.pendienteFabricar"
                     (click)="sumarCantidad(cantBultos * upb)"
-                    class="py-3 px-3 rounded-control border-2 border-marca-acento/25 bg-ui-sutil hover:border-marca-acento hover:bg-marca-acentoSuave text-marca-acento font-bold disabled:opacity-40 transition"
+                    class="py-4 px-3 rounded-control border-2 border-marca-acento/25 bg-ui-sutil hover:border-marca-acento hover:bg-marca-acentoSuave text-marca-acento font-bold disabled:opacity-40 transition"
                   >
-                    <div class="text-base">+{{ cantBultos }} {{ cantBultos === 1 ? 'bulto' : 'bultos' }}</div>
-                    <div class="text-xs text-ui-textoSuave font-semibold">
+                    <div class="text-lg">+{{ cantBultos }} {{ cantBultos === 1 ? 'bulto' : 'bultos' }}</div>
+                    <div class="text-sm text-ui-textoSuave font-semibold mt-0.5">
                       +{{ formatNum(cantBultos * upb) }} tapas
                     </div>
                   </button>
@@ -106,7 +117,7 @@
           }
 
           <div>
-            <label for="planta-cantidad" class="block text-sm font-bold text-marca-acento mb-1.5">
+            <label for="planta-cantidad" class="block text-base font-bold text-marca-acento mb-2">
               Cantidad exacta de tapas a sumar
             </label>
             <div class="flex items-center gap-3 flex-wrap">
@@ -118,30 +129,22 @@
                 [max]="itemSel.pendienteFabricar"
                 step="1"
                 formControlName="cantidad"
+                (input)="reiniciarAutoBloqueo()"
                 placeholder="Ej. 50 o 8"
-                class="w-56 px-4 py-3 text-2xl font-bold tabular-nums rounded-control border-2 border-marca-acento focus:outline-none focus:ring-2 focus:ring-marca-primario"
+                class="w-64 px-4 py-3.5 text-3xl font-bold tabular-nums rounded-control border-2 border-marca-acento focus:outline-none focus:ring-2 focus:ring-marca-primario"
               />
-              @if (itemSel.pendienteFabricar > 0 && formCantidad.controls.cantidad.value !== itemSel.pendienteFabricar) {
-                <button
-                  type="button"
-                  (click)="completarRestante()"
-                  class="px-3.5 py-2.5 rounded-control border border-marca-acento/35 bg-marca-acentoSuave text-marca-acento hover:bg-marca-acento hover:text-white text-xs font-bold transition"
-                >
-                  Completar restante ({{ formatNum(itemSel.pendienteFabricar) }})
-                </button>
-              }
               @if (formCantidad.controls.cantidad.value > 0) {
                 <button
                   type="button"
                   (click)="limpiarCantidad()"
-                  class="px-3 py-2 text-xs font-semibold text-ui-textoSuave hover:text-marca-acento"
+                  class="px-3.5 py-2.5 text-sm font-semibold text-ui-textoSuave hover:text-marca-acento"
                 >
                   Limpiar
                 </button>
               }
             </div>
             @if (formCantidad.controls.cantidad.hasError('max')) {
-              <p class="text-xs font-semibold text-estado-peligro mt-1.5">
+              <p class="text-sm font-semibold text-estado-peligro mt-1.5">
                 Máximo permitido: {{ formatNum(itemSel.pendienteFabricar) }} unidades pendientes.
               </p>
             }
@@ -151,16 +154,16 @@
             <button
               type="button"
               (click)="manejarCerrar()"
-              class="px-5 py-2.5 rounded-control border border-ui-bordeFuerte font-semibold text-ui-texto hover:bg-ui-sutil"
+              class="px-5 py-3 rounded-control border border-ui-bordeFuerte text-base font-semibold text-ui-texto hover:bg-ui-sutil"
             >
               Cancelar
             </button>
             <button
               type="submit"
               [disabled]="guardando() || formCantidad.invalid"
-              class="px-7 py-3 rounded-control bg-marca-primario hover:bg-marca-primarioOscuro text-white font-bold text-base shadow transition disabled:opacity-50"
+              class="px-8 py-3.5 rounded-control bg-marca-primario hover:bg-marca-primarioOscuro text-white font-bold text-lg shadow transition disabled:opacity-50"
             >
-              {{ guardando() ? 'Guardando...' : 'Confirmar y bloquear' }}
+              {{ guardando() ? 'Guardando...' : 'Confirmar' }}
             </button>
           </div>
         </form>

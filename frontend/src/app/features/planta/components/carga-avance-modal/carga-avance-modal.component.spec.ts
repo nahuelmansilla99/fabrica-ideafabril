@@ -55,4 +55,43 @@ describe('CargaAvanceModalComponent', () => {
     expect(comp.formCantidad.valid).toBe(false);
     expect(comp.formCantidad.controls.cantidad.hasError('max')).toBe(true);
   });
+
+  it('incluye el atajo de 10 bultos y ubica Completar restante fuera del bloque del input', () => {
+    const fixture = TestBed.createComponent(CargaAvanceModalComponent);
+    fixture.componentRef.setInput('abierto', true);
+    fixture.componentRef.setInput('item', {
+      id: 'item-1',
+      productoId: 'prod-1',
+      productoNombre: 'Tapa A',
+      unidadesPorBulto: 50,
+      cantidadPedida: 1000,
+      metaCantidad: null,
+      fabricado: 100,
+      fabricadoHoy: 0,
+      despachado: 0,
+      listoEnPlanta: 100,
+      pendienteFabricar: 900,
+      porcentajeFabricado: 10,
+      porcentajeDespachado: 0,
+      ultimoAvanceEn: null,
+      objetivoHoy: null,
+    });
+    const comp = fixture.componentInstance;
+    comp.pinToken.set('token-ok');
+    comp.operarioVerificadoNombre.set('Operario 1');
+    fixture.detectChanges();
+
+    expect(comp.atajosBultos).toEqual([1, 2, 3, 5, 10]);
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('+10 bultos');
+    expect(el.textContent).toContain('+500 tapas');
+
+    const inputRow = el.querySelector('#planta-cantidad')?.parentElement;
+    expect(inputRow?.textContent).not.toContain('Completar restante');
+
+    comp.completarRestante();
+    expect(comp.formCantidad.controls.cantidad.value).toBe(900);
+    expect(comp.segundosRestantes()).toBe(60);
+  });
 });

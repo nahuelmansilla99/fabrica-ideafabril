@@ -3,23 +3,23 @@ import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Request } from 'express';
-import { ExtractJwt, Strategy } from 'passport-jwt';
+import { Strategy } from 'passport-jwt';
 import { Repository } from 'typeorm';
-import { COOKIE_AUTH } from '../../common/constants/dominio.constants';
-import { UsuarioSesion } from '../../common/interfaces/usuario-sesion.interface';
+import {
+  COOKIE_AUTH,
+  JWT_AUDIENCE,
+  JWT_TOKEN_TIPO,
+} from '../../common/constants/dominio.constants';
+import {
+  SesionTokenPayload,
+  UsuarioSesion,
+} from '../../common/interfaces/usuario-sesion.interface';
+import { obtenerJwtSecret } from '../../config/security.config';
 import { Usuario } from '../../database/entities';
 
-interface JwtPayload {
-  sub: string;
-  rolNombre: string;
-}
-
-function extraerToken(req: Request): string | null {
+function extraerTokenDeCookie(req: Request): string | null {
   const cookies = req?.cookies as Record<string, string> | undefined;
-  if (cookies?.[COOKIE_AUTH]) {
-    return cookies[COOKIE_AUTH];
-  }
-  return ExtractJwt.fromAuthHeaderAsBearerToken()(req);
+  return cookies?.[COOKIE_AUTH] ?? null;
 }
 
 @Injectable()
@@ -30,13 +30,18 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     private readonly usuarioRepo: Repository<Usuario>,
   ) {
     super({
-      jwtFromRequest: extraerToken,
+      jwtFromRequest: extraerTokenDeCookie,
       ignoreExpiration: false,
-      secretOrKey: configService.get<string>('JWT_SECRET') ?? 'dev-secret-cambiar-en-produccion',
+      audience: JWT_AUDIENCE.SESION,
+      secretOrKey: obtenerJwtSecret(configService),
     });
   }
 
-  async validate(payload: JwtPayload): Promise<UsuarioSesion> {
+  async validate(payload: Partial<SesionTokenPayload>): Promise<UsuarioSesion> {
+    if (payload.tipo !== JWT_TOKEN_TIPO.SESION || !payload.sub) {
+      throw new UnauthorizedException('Token de sesión inválido.');
+    }
+
     const usuario = await this.usuarioRepo.findOne({
       where: { id: payload.sub, activo: true },
       relations: { rol: true },

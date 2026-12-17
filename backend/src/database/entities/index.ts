@@ -7,3 +7,4 @@ export { Pedido } from './pedido.entity';
 export { PedidoItem } from './pedido-item.entity';
 export { AvanceProduccion } from './avance-produccion.entity';
 export { Despacho } from './despacho.entity';
+export { EstacionPlanta } from './estacion-planta.entity';

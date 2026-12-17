@@ -9,9 +9,18 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 })
 export class BarraProgresoComponent {
   readonly porcentajeFabricado = input.required<number>();
+  readonly porcentajeHoy = input<number>(0);
   readonly porcentajeDespachado = input<number | null>(null);
   readonly oscuro = input<boolean>(false);
   readonly altura = input<'sm' | 'md' | 'lg' | 'xl'>('md');
+
+  readonly porcentajeTotal = computed(() => Math.max(0, Math.min(100, this.porcentajeFabricado())));
+  readonly porcentajeHoyClamped = computed(() =>
+    Math.max(0, Math.min(this.porcentajeTotal(), this.porcentajeHoy())),
+  );
+  readonly porcentajePrevio = computed(() =>
+    Math.max(0, this.porcentajeTotal() - this.porcentajeHoyClamped()),
+  );
 
   readonly claseAltura = computed(() => {
     switch (this.altura()) {

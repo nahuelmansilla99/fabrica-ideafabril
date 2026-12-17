@@ -14,6 +14,8 @@ export class TimelinePedidoComponent {
   readonly diasRestantes = input.required<number>();
   readonly despachado = input<boolean>(false);
   readonly oscuro = input<boolean>(false);
+  readonly grande = input<boolean>(false);
+  readonly compacto = input<boolean>(false);
 
   private parseUTC(iso: string): number {
     const [y, m, d] = iso.slice(0, 10).split('-').map(Number);

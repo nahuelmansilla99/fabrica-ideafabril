@@ -1,4 +1,10 @@
-import { IsBoolean, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
 
 export class CrearClienteDto {
   @IsString()
@@ -8,6 +14,7 @@ export class CrearClienteDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   observaciones?: string | null;
 }
 
@@ -20,6 +27,7 @@ export class ActualizarClienteDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   observaciones?: string | null;
 
   @IsOptional()

@@ -2,11 +2,23 @@
   class="relative w-full rounded-full overflow-hidden"
   [class]="(oscuro() ? 'bg-tv-borde' : 'bg-progreso-pista') + ' ' + claseAltura()"
 >
-  <div
-    class="absolute inset-y-0 left-0 transition-all duration-300"
-    [class]="oscuro() ? 'bg-tv-progreso' : 'bg-progreso-fabricado'"
-    [style.width.%]="porcentajeFabricado()"
-  ></div>
+  @if (porcentajePrevio() > 0) {
+    <div
+      class="absolute inset-y-0 left-0 transition-all duration-300"
+      [class]="oscuro() ? 'bg-tv-progreso' : 'bg-progreso-fabricado'"
+      [style.width.%]="porcentajePrevio()"
+    ></div>
+  }
+
+  @if (porcentajeHoyClamped() > 0) {
+    <div
+      class="absolute inset-y-0 bg-progreso-hoy transition-all duration-300"
+      [class.border-l-2]="porcentajePrevio() > 0"
+      [class.border-ui-tarjeta]="porcentajePrevio() > 0"
+      [style.left.%]="porcentajePrevio()"
+      [style.width.%]="porcentajeHoyClamped()"
+    ></div>
+  }
 
   @if (porcentajeDespachado() !== null) {
     <div

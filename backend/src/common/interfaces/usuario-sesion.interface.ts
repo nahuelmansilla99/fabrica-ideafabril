@@ -1,3 +1,5 @@
+import { JWT_TOKEN_TIPO } from '../constants/dominio.constants';
+
 export interface UsuarioSesion {
   id: string;
   nombre: string;
@@ -7,8 +9,20 @@ export interface UsuarioSesion {
   permisos: string[];
 }
 
+export interface SesionTokenPayload {
+  sub: string;
+  rolNombre: string;
+  permisos: string[];
+  tipo: typeof JWT_TOKEN_TIPO.SESION;
+}
+
 export interface PinTokenPayload {
   sub: string;
   nombre: string;
-  tipo: 'PIN_PLANTA';
+  tipo: typeof JWT_TOKEN_TIPO.PIN_PLANTA;
+}
+
+export interface EstacionPlantaTokenPayload {
+  jti: string;
+  tipo: typeof JWT_TOKEN_TIPO.ESTACION_PLANTA;
 }

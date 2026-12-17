@@ -1,10 +1,11 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, QueryFailedError, Repository } from 'typeorm';
 import { ESTADOS_BASE } from '../../common/constants/dominio.constants';
 import {
   contarDiasHabilesInclusive,
@@ -388,6 +389,8 @@ export class PedidosService {
   }
 
   async crear(dto: CrearPedidoDto, usuarioId: string): Promise<PedidoResumenDto> {
+    const codigo = this.validarCodigoNumerico(dto.codigo);
+
     if (dto.fechaEntrega < dto.fechaInicio) {
       throw new BadRequestException(
         'La fecha de entrega no puede ser anterior a la fecha de inicio.',
@@ -404,6 +407,13 @@ export class PedidosService {
     const metaFecha = metaTipo === 'HOY' ? (dto.metaFecha?.slice(0, 10) ?? hoyISO) : null;
 
     const pedidoId = await this.dataSource.transaction(async (manager) => {
+      const codigoExistente = await manager.findOne(Pedido, {
+        where: { codigo },
+      });
+      if (codigoExistente) {
+        throw new ConflictException(`Ya existe un pedido con el número "${codigo}".`);
+      }
+
       const cliente = await manager.findOne(Cliente, {
         where: { id: dto.clienteId, activo: true },
       });
@@ -427,11 +437,6 @@ export class PedidosService {
         throw new BadRequestException('No se encontró el estado ABIERTO en la base de datos.');
       }
 
-      const [{ nextval }] = await manager.query<Array<{ nextval: string }>>(
-        `SELECT nextval('pedidos_codigo_seq')`,
-      );
-      const codigo = `IF-${String(nextval).padStart(4, '0')}`;
-
       const pedido = manager.create(Pedido, {
         codigo,
         clienteId: cliente.id,
@@ -444,7 +449,16 @@ export class PedidosService {
         observaciones: dto.observaciones?.trim() || null,
         activo: true,
       });
-      const guardado = await manager.save(Pedido, pedido);
+
+      let guardado: Pedido;
+      try {
+        guardado = await manager.save(Pedido, pedido);
+      } catch (error: unknown) {
+        if (this.esErrorCodigoDuplicado(error)) {
+          throw new ConflictException(`Ya existe un pedido con el número "${codigo}".`);
+        }
+        throw error;
+      }
 
       const items = dto.items.map((i) =>
         manager.create(PedidoItem, {
@@ -474,6 +488,19 @@ export class PedidosService {
       });
       if (!pedido) {
         throw new NotFoundException('Pedido no encontrado.');
+      }
+
+      if (dto.codigo !== undefined) {
+        const codigo = this.validarCodigoNumerico(dto.codigo);
+        if (codigo !== pedido.codigo) {
+          const duplicado = await manager.findOne(Pedido, {
+            where: { codigo },
+          });
+          if (duplicado && duplicado.id !== pedido.id) {
+            throw new ConflictException(`Ya existe otro pedido con el número "${codigo}".`);
+          }
+          pedido.codigo = codigo;
+        }
       }
 
       const fechaInicio = dto.fechaInicio ? dto.fechaInicio.slice(0, 10) : pedido.fechaInicio;
@@ -534,7 +561,14 @@ export class PedidosService {
         }
       }
 
-      await manager.save(Pedido, pedido);
+      try {
+        await manager.save(Pedido, pedido);
+      } catch (error: unknown) {
+        if (this.esErrorCodigoDuplicado(error)) {
+          throw new ConflictException(`Ya existe otro pedido con el número "${pedido.codigo}".`);
+        }
+        throw error;
+      }
 
       if (dto.items) {
         const productoIdsUnicos = new Set(dto.items.map((i) => i.productoId));
@@ -919,6 +953,25 @@ export class PedidosService {
       motivoAlerta: null,
       requiereAtencion: false,
     };
+  }
+
+  private validarCodigoNumerico(codigo: string): string {
+    const normalizado = codigo.trim();
+    if (!normalizado) {
+      throw new BadRequestException('El número de pedido es obligatorio.');
+    }
+    if (!/^\d{1,30}$/.test(normalizado)) {
+      throw new BadRequestException(
+        'El número de pedido debe contener solo números (hasta 30 dígitos).',
+      );
+    }
+    return normalizado;
+  }
+
+  private esErrorCodigoDuplicado(error: unknown): boolean {
+    if (!(error instanceof QueryFailedError)) return false;
+    const driverError = error.driverError as { code?: string } | undefined;
+    return driverError?.code === '23505';
   }
 
   private pesoOrden(p: PedidoResumenDto): number {

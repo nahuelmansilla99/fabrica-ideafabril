@@ -1,6 +1,7 @@
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { fechaHoyArgentinaISO } from '../../common/utils/fechas.util';
-import { Estado, Pedido } from '../../database/entities';
+import { Cliente, Estado, Pedido, PedidoItem, Producto } from '../../database/entities';
 import { EventosService } from '../eventos/eventos.service';
 import { PedidosService } from './pedidos.service';
 
@@ -317,5 +318,181 @@ describe('PedidosService (alertas, objetivos diarios y recálculo de despachos)'
     expect(pedido.resumen.totalFabricado).toBe(130);
     expect(pedido.resumen.totalPendienteFabricar).toBe(270);
     expect(pedido.resumen.porcentajeFabricado).toBe(33);
+  });
+
+  it('crea un pedido con el número de pedido ingresado por el usuario', async () => {
+    const createSpy = jest.fn((_entity, data) => data);
+    const saveSpy = jest.fn(async (entity, data) => {
+      if (entity === Pedido) {
+        return { ...data, id: 'ped-nuevo-1' };
+      }
+      return data;
+    });
+    const manager = {
+      findOne: jest.fn(async (entity) => {
+        if (entity === Pedido) return null;
+        if (entity === Cliente) return { id: 'cli-1', nombre: 'EDEMSA', activo: true };
+        if (entity === Estado) return { id: 'est-1', nombre: 'ABIERTO', activo: true };
+        return null;
+      }),
+      find: jest.fn(async (entity) => {
+        if (entity === Producto) return [{ id: 'prod-1', nombre: 'Tapa A', activo: true }];
+        return [];
+      }),
+      create: createSpy,
+      save: saveSpy,
+    } as unknown as EntityManager;
+
+    const dataSource = {
+      transaction: jest.fn(async (cb: (m: EntityManager) => Promise<string>) => cb(manager)),
+    } as unknown as DataSource;
+
+    const pedidoRepo = {
+      createQueryBuilder: jest.fn().mockReturnValue(mockQueryBuilder),
+    } as unknown as Repository<Pedido>;
+    const eventosService = new EventosService();
+    const servicioTx = new PedidosService(
+      dataSource,
+      pedidoRepo,
+      {} as unknown as Repository<Estado>,
+      eventosService,
+    );
+    const detalleMock = { id: 'ped-nuevo-1', codigo: '45890' } as never;
+    jest.spyOn(servicioTx, 'obtenerDetalle').mockResolvedValue(detalleMock);
+
+    const resultado = await servicioTx.crear(
+      {
+        codigo: ' 45890 ',
+        clienteId: 'cli-1',
+        fechaInicio: '2026-12-15',
+        fechaEntrega: '2026-12-20',
+        items: [{ productoId: 'prod-1', cantidadPedida: 100 }],
+      },
+      'user-1',
+    );
+
+    expect(createSpy).toHaveBeenCalledWith(
+      Pedido,
+      expect.objectContaining({ codigo: '45890', clienteId: 'cli-1' }),
+    );
+    expect(saveSpy).toHaveBeenCalledWith(
+      PedidoItem,
+      expect.arrayContaining([expect.objectContaining({ pedidoId: 'ped-nuevo-1' })]),
+    );
+    expect(resultado).toBe(detalleMock);
+  });
+
+  it('rechaza crear un pedido con número no numérico o duplicado', async () => {
+    await expect(
+      service.crear(
+        {
+          codigo: 'IF-123',
+          clienteId: 'cli-1',
+          fechaInicio: '2026-12-15',
+          fechaEntrega: '2026-12-20',
+          items: [{ productoId: 'prod-1', cantidadPedida: 100 }],
+        },
+        'user-1',
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    const manager = {
+      findOne: jest.fn().mockResolvedValue({ id: 'ped-existente', codigo: '9001' }),
+    } as unknown as EntityManager;
+    const dataSource = {
+      transaction: jest.fn(async (cb: (m: EntityManager) => Promise<string>) => cb(manager)),
+    } as unknown as DataSource;
+    const servicioTx = new PedidosService(
+      dataSource,
+      {} as unknown as Repository<Pedido>,
+      {} as unknown as Repository<Estado>,
+      new EventosService(),
+    );
+
+    await expect(
+      servicioTx.crear(
+        {
+          codigo: '9001',
+          clienteId: 'cli-1',
+          fechaInicio: '2026-12-15',
+          fechaEntrega: '2026-12-20',
+          items: [{ productoId: 'prod-1', cantidadPedida: 100 }],
+        },
+        'user-1',
+      ),
+    ).rejects.toThrow(ConflictException);
+  });
+
+  it('permite actualizar el número de pedido y rechaza duplicados o letras', async () => {
+    const pedidoExistente = {
+      id: 'ped-1',
+      codigo: '1001',
+      clienteId: 'cli-1',
+      estadoId: 'est-1',
+      fechaInicio: '2026-12-15',
+      fechaEntrega: '2026-12-20',
+      metaTipo: null,
+      metaFecha: null,
+      observaciones: null,
+      activo: true,
+      items: [],
+    };
+    const saveSpy = jest.fn(async (_entity, data) => data);
+    const manager = {
+      findOne: jest
+        .fn()
+        .mockResolvedValueOnce(pedidoExistente)
+        .mockResolvedValueOnce(null),
+      save: saveSpy,
+    } as unknown as EntityManager;
+    const dataSource = {
+      transaction: jest.fn(async (cb: (m: EntityManager) => Promise<void>) => cb(manager)),
+    } as unknown as DataSource;
+    const servicioTx = new PedidosService(
+      dataSource,
+      {} as unknown as Repository<Pedido>,
+      {} as unknown as Repository<Estado>,
+      new EventosService(),
+    );
+    jest.spyOn(servicioTx, 'obtenerDetalle').mockResolvedValue({ id: 'ped-1', codigo: '2002' } as never);
+
+    await servicioTx.actualizar('ped-1', { codigo: ' 2002 ' });
+    expect(saveSpy).toHaveBeenCalledWith(Pedido, expect.objectContaining({ codigo: '2002' }));
+
+    const managerDuplicado = {
+      findOne: jest
+        .fn()
+        .mockResolvedValueOnce({ ...pedidoExistente, codigo: '1001' })
+        .mockResolvedValueOnce({ id: 'ped-otro', codigo: '3003' }),
+    } as unknown as EntityManager;
+    const dataSourceDuplicado = {
+      transaction: jest.fn(async (cb: (m: EntityManager) => Promise<void>) => cb(managerDuplicado)),
+    } as unknown as DataSource;
+    const servicioDuplicado = new PedidosService(
+      dataSourceDuplicado,
+      {} as unknown as Repository<Pedido>,
+      {} as unknown as Repository<Estado>,
+      new EventosService(),
+    );
+
+    await expect(servicioDuplicado.actualizar('ped-1', { codigo: '3003' })).rejects.toThrow(
+      ConflictException,
+    );
+
+    const managerInvalido = {
+      findOne: jest.fn().mockResolvedValueOnce({ ...pedidoExistente, codigo: '1001' }),
+    } as unknown as EntityManager;
+    const servicioInvalido = new PedidosService(
+      {
+        transaction: jest.fn(async (cb: (m: EntityManager) => Promise<void>) => cb(managerInvalido)),
+      } as unknown as DataSource,
+      {} as unknown as Repository<Pedido>,
+      {} as unknown as Repository<Estado>,
+      new EventosService(),
+    );
+
+    await expect(servicioInvalido.actualizar('ped-1', { codigo: '12A' })).rejects.toThrow(
+      BadRequestException,
+    );
   });
 });

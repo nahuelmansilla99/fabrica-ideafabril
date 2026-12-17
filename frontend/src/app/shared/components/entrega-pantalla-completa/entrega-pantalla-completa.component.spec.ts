@@ -186,4 +186,135 @@ describe('EntregaPantallaCompletaComponent', () => {
     expect(texto).toContain('88');
     expect(texto).toContain('2 bultos');
   });
+
+  it('destaca el avance de hoy con unidades, bultos y porcentaje diferenciado en la barra', () => {
+    const itemConAvanceHoy = {
+      ...vistaMock.pedidoActual!.items[0],
+      unidadesPorBulto: 44,
+      cantidadPedida: 400,
+      fabricado: 254,
+      fabricadoHoy: 54,
+      pendienteFabricar: 146,
+      porcentajeFabricado: 64,
+    };
+
+    const fixture = TestBed.createComponent(EntregaPantallaCompletaComponent);
+    fixture.componentRef.setInput('vista', {
+      ...vistaMock,
+      pedidoActual: {
+        ...vistaMock.pedidoActual!,
+        items: [itemConAvanceHoy],
+      },
+    });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const texto = el.textContent ?? '';
+    expect(texto).toContain('+54');
+    expect(texto).toContain('1 bulto + 10 u.');
+    expect(texto).toContain('+14% hoy');
+
+    const segmentoHoy = el.querySelector('.bg-progreso-hoy') as HTMLElement | null;
+    expect(segmentoHoy).not.toBeNull();
+  });
+
+  it('muestra el mensaje de éxito como toast flotante fixed, mantiene lista vertical sin cuadrícula y oculta Siguiente en cola', () => {
+    const crearItem = (idx: number) => ({
+      ...vistaMock.pedidoActual!.items[0],
+      id: `item-${idx}`,
+      productoId: `prod-${idx}`,
+      productoNombre: `Producto ${idx}`,
+      pendienteFabricar: 100 * idx,
+    });
+
+    const fixture = TestBed.createComponent(EntregaPantallaCompletaComponent);
+    fixture.componentRef.setInput('vista', {
+      ...vistaMock,
+      pedidoActual: {
+        ...vistaMock.pedidoActual!,
+        items: [crearItem(1), crearItem(2), crearItem(3), crearItem(4), crearItem(5)],
+      },
+      siguientes: [vistaMock.pedidoActual!],
+    });
+    fixture.componentRef.setInput('mensajeOk', '+44 unidades registradas');
+    fixture.detectChanges();
+
+    const comp = fixture.componentInstance;
+    expect(comp.modoDenso()).toBe(true);
+    expect(comp.claseContenedorProductos()).toContain('flex-col');
+    expect(comp.claseContenedorProductos()).not.toContain('grid-cols-2');
+    expect(comp.claseTarjetaProducto()).toContain('lg:flex-1');
+
+    const el = fixture.nativeElement as HTMLElement;
+    const toast = el.querySelector('[role="status"]') as HTMLElement | null;
+    expect(toast).not.toBeNull();
+    expect(toast?.className).toContain('fixed');
+    expect(el.querySelector('.border-l-4')).toBeNull();
+    expect(el.textContent).not.toContain('Siguiente en cola');
+    expect(el.querySelector('footer .bg-ui-tarjeta')).not.toBeNull();
+  });
+
+  it('evita residuo previo en la barra cuando todo lo fabricado fue hoy y alinea KPIs en grilla equitativa', () => {
+    const itemHoy = {
+      ...vistaMock.pedidoActual!.items[0],
+      id: 'item-hoy',
+      unidadesPorBulto: 44,
+      cantidadPedida: 3500,
+      fabricado: 230,
+      fabricadoHoy: 230,
+      pendienteFabricar: 3270,
+      porcentajeFabricado: 7,
+      objetivoHoy: {
+        tipo: 'HOY' as const,
+        fecha: '2026-12-16',
+        cantidadObjetivo: 440,
+        fabricadoHoy: 230,
+        faltanteHoy: 210,
+        cumplido: false,
+        diasHabilesRestantes: null,
+      },
+    };
+    const itemSinHoy = {
+      ...vistaMock.pedidoActual!.items[0],
+      id: 'item-sin-hoy',
+      productoNombre: 'Tapa capilla',
+      unidadesPorBulto: 35,
+      cantidadPedida: 400,
+      fabricado: 210,
+      fabricadoHoy: 0,
+      pendienteFabricar: 190,
+      porcentajeFabricado: 53,
+      objetivoHoy: {
+        tipo: 'HOY' as const,
+        fecha: '2026-12-16',
+        cantidadObjetivo: 210,
+        fabricadoHoy: 0,
+        faltanteHoy: 210,
+        cumplido: false,
+        diasHabilesRestantes: null,
+      },
+    };
+
+    const fixture = TestBed.createComponent(EntregaPantallaCompletaComponent);
+    fixture.componentRef.setInput('vista', {
+      ...vistaMock,
+      pedidoActual: {
+        ...vistaMock.pedidoActual!,
+        items: [itemHoy, itemSinHoy],
+      },
+    });
+    fixture.detectChanges();
+
+    const comp = fixture.componentInstance;
+    expect(comp.calcularPorcentajeHoy(itemHoy)).toEqual({ visual: 7, etiqueta: '+7% hoy' });
+    expect(comp.porcentajeObjetivoHoy(itemHoy.objetivoHoy)).toBe(52);
+    expect(comp.claseGrillaKpis()).toContain('lg:grid-cols-5');
+
+    const el = fixture.nativeElement as HTMLElement;
+    const primeraBarra = el.querySelector('app-barra-progreso') as HTMLElement;
+    expect(primeraBarra.querySelector('.bg-progreso-fabricado')).toBeNull();
+    const barraHoy = primeraBarra.querySelector('.bg-progreso-hoy') as HTMLElement;
+    expect(barraHoy.style.left).toBe('0%');
+    expect(barraHoy.style.width).toBe('7%');
+  });
 });

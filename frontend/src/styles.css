@@ -38,6 +38,9 @@
 
   /* Barras de progreso y timeline */
   --color-progreso-fabricado: 53 99 78;
+  --color-progreso-hoy: 15 157 118;
+  --color-progreso-hoy-suave: 224 245 238;
+  --color-progreso-hoy-texto: 13 118 89;
   --color-progreso-despachado: 2 132 199;
   --color-progreso-pista: 226 232 240;
   --color-timeline-transcurrido: 82 109 96;

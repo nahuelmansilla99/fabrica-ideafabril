@@ -17,4 +17,20 @@ describe('BarraProgresoComponent', () => {
     const barras = fixture.nativeElement.querySelectorAll('.absolute');
     expect(barras.length).toBe(2);
   });
+
+  it('separa en otro color el segmento correspondiente al porcentaje avanzado hoy', () => {
+    const fixture = TestBed.createComponent(BarraProgresoComponent);
+    fixture.componentRef.setInput('porcentajeFabricado', 60);
+    fixture.componentRef.setInput('porcentajeHoy', 15);
+    fixture.detectChanges();
+
+    const comp = fixture.componentInstance;
+    expect(comp.porcentajePrevio()).toBe(45);
+    expect(comp.porcentajeHoyClamped()).toBe(15);
+
+    const barraHoy = fixture.nativeElement.querySelector('.bg-progreso-hoy') as HTMLElement | null;
+    expect(barraHoy).not.toBeNull();
+    expect(barraHoy?.style.left).toBe('45%');
+    expect(barraHoy?.style.width).toBe('15%');
+  });
 });

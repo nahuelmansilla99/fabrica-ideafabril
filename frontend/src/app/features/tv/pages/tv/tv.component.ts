@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -17,6 +18,7 @@ import { EntregaPantallaCompletaComponent } from '../../../../shared/components/
 })
 export class TvComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
+  private readonly location = inject(Location);
   private readonly api = inject(ApiService);
   private readonly sse = inject(SseService);
   readonly reloj = inject(RelojService);
@@ -25,23 +27,33 @@ export class TvComponent implements OnInit, OnDestroy {
   readonly cargando = signal(true);
   readonly error = signal<string | null>(null);
 
-  private token = '';
   private sseSub?: Subscription;
   private pollInterval?: ReturnType<typeof setInterval>;
 
   async ngOnInit(): Promise<void> {
-    this.token = this.route.snapshot.queryParamMap.get('token') ?? '';
-    if (!this.token) {
-      this.cargando.set(false);
-      this.error.set('Falta el parámetro ?token=... en la URL de la pantalla TV.');
+    const tokenInicial = (this.route.snapshot.queryParamMap.get('token') ?? '').trim();
+
+    if (tokenInicial) {
+      try {
+        await this.api.iniciarSesionTv(tokenInicial);
+        // Limpiar ?token=... de la URL para evitar exposición en barra o historial
+        this.location.replaceState('/tv');
+      } catch {
+        this.cargando.set(false);
+        this.error.set('El token de TV es inválido o el servidor no responde.');
+        return;
+      }
+    }
+
+    const ok = await this.cargar();
+    if (!ok) {
+      if (!tokenInicial) {
+        this.error.set('Falta el parámetro ?token=... en la URL de la pantalla TV.');
+      }
       return;
     }
 
-    await this.cargar();
-
-    this.sseSub = this.sse
-      .conectar(`/api/tv/stream?token=${encodeURIComponent(this.token)}`)
-      .subscribe(() => void this.cargar());
+    this.sseSub = this.sse.conectar('/api/tv/stream').subscribe(() => void this.cargar());
 
     this.pollInterval = setInterval(() => void this.cargar(), 60_000);
   }
@@ -51,13 +63,15 @@ export class TvComponent implements OnInit, OnDestroy {
     if (this.pollInterval) clearInterval(this.pollInterval);
   }
 
-  private async cargar(): Promise<void> {
+  private async cargar(): Promise<boolean> {
     try {
-      const res = await this.api.obtenerTableroTv(this.token);
+      const res = await this.api.obtenerTableroTv();
       this.datos.set(res);
       this.error.set(null);
+      return true;
     } catch {
       this.error.set('El token de TV es inválido o el servidor no responde.');
+      return false;
     } finally {
       this.cargando.set(false);
     }

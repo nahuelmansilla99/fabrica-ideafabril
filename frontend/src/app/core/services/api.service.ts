@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import {
@@ -65,6 +65,7 @@ export class ApiService {
   }
 
   crearPedido(payload: {
+    codigo: string;
     clienteId: string;
     fechaInicio: string;
     fechaEntrega: string;
@@ -79,6 +80,7 @@ export class ApiService {
   actualizarPedido(
     id: string,
     payload: {
+      codigo?: string;
       clienteId?: string;
       estadoId?: string;
       fechaInicio?: string;
@@ -278,9 +280,13 @@ export class ApiService {
     return firstValueFrom(this.http.get<ReporteResumenDto>('/api/reportes/resumen', { params }));
   }
 
-  // TV
-  obtenerTableroTv(token: string) {
-    const params = new HttpParams().set('token', token);
-    return firstValueFrom(this.http.get<TvTableroDto>('/api/tv/tablero', { params }));
+  // TV (intercambio por header x-tv-token -> cookie HttpOnly if_tv_session)
+  iniciarSesionTv(token: string) {
+    const headers = new HttpHeaders({ 'x-tv-token': token });
+    return firstValueFrom(this.http.post<{ ok: boolean }>('/api/tv/sesion', {}, { headers }));
+  }
+
+  obtenerTableroTv() {
+    return firstValueFrom(this.http.get<TvTableroDto>('/api/tv/tablero'));
   }
 }

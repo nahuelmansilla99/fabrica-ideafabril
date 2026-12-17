@@ -36,6 +36,9 @@ module.exports = {
         },
         progreso: {
           fabricado: conOpacidad('--color-progreso-fabricado'),
+          hoy: conOpacidad('--color-progreso-hoy'),
+          hoySuave: conOpacidad('--color-progreso-hoy-suave'),
+          hoyTexto: conOpacidad('--color-progreso-hoy-texto'),
           despachado: conOpacidad('--color-progreso-despachado'),
           pista: conOpacidad('--color-progreso-pista'),
         },

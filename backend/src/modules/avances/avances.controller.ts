@@ -34,7 +34,7 @@ export class AvancesController {
     @Body() dto: CrearAvanceOficinaDto,
     @UsuarioActual() usuario: UsuarioSesion,
   ) {
-    return this.avancesService.registrarDesdeOficina(dto, usuario.id);
+    return this.avancesService.registrarDesdeOficina(dto, usuario);
   }
 
   @Patch(':id/anular')

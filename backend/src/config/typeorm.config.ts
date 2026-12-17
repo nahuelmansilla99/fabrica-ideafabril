@@ -4,6 +4,7 @@ import {
   AvanceProduccion,
   Cliente,
   Despacho,
+  EstacionPlanta,
   Estado,
   Pedido,
   PedidoItem,
@@ -15,6 +16,7 @@ import { EsquemaInicial1734000000000 } from '../database/migrations/173400000000
 import { PinHashNullableParaEstacion1734100000000 } from '../database/migrations/1734100000000-PinHashNullableParaEstacion';
 import { PermisosRolesYObjetivosDiarios1734200000000 } from '../database/migrations/1734200000000-PermisosRolesYObjetivosDiarios';
 import { OrdenPlantaPedidos1734300000000 } from '../database/migrations/1734300000000-OrdenPlantaPedidos';
+import { EstacionesPlantaRevocables1734400000000 } from '../database/migrations/1734400000000-EstacionesPlantaRevocables';
 
 export const ENTIDADES = [
   Rol,
@@ -26,6 +28,7 @@ export const ENTIDADES = [
   PedidoItem,
   AvanceProduccion,
   Despacho,
+  EstacionPlanta,
 ];
 
 export const MIGRACIONES = [
@@ -33,15 +36,22 @@ export const MIGRACIONES = [
   PinHashNullableParaEstacion1734100000000,
   PermisosRolesYObjetivosDiarios1734200000000,
   OrdenPlantaPedidos1734300000000,
+  EstacionesPlantaRevocables1734400000000,
 ];
 
 export function buildTypeOrmOptions(): DataSourceOptions {
+  const esProd = process.env.NODE_ENV === 'production';
+  const password = process.env.DB_PASSWORD?.trim();
+  if (esProd && !password) {
+    throw new Error('[Seguridad] DB_PASSWORD es obligatorio en producción.');
+  }
+
   return {
     type: 'postgres',
     host: process.env.DB_HOST ?? 'localhost',
     port: Number(process.env.DB_PORT ?? 5432),
     username: process.env.DB_USER ?? 'ideafabril',
-    password: process.env.DB_PASSWORD ?? 'ideafabril',
+    password: password ?? 'ideafabril',
     database: process.env.DB_NAME ?? 'ideafabril_interno',
     entities: ENTIDADES,
     migrations: MIGRACIONES,
