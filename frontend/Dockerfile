@@ -12,7 +12,10 @@ RUN npm run build
 
 # Etapa 2: Nginx
 FROM nginx:1.27-alpine AS runner
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+ENV BACKEND_HOST=backend
+ENV BACKEND_PORT=3000
+ENV NGINX_ENVSUBST_FILTER=^BACKEND_(HOST|PORT)$
+COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=builder /app/dist/frontend/browser /usr/share/nginx/html
 
 EXPOSE 80
