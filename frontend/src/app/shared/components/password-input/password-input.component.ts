@@ -66,7 +66,11 @@ export class PasswordInputComponent implements ControlValueAccessor {
   }
 
   writeValue(value: string | null | undefined): void {
-    this.valor.set(value ?? '');
+    const normalizado = value ?? '';
+    this.valor.set(normalizado);
+    if (!normalizado) {
+      this.visible.set(false);
+    }
   }
 
   registerOnChange(fn: (val: string) => void): void {

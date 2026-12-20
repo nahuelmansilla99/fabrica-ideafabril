@@ -75,7 +75,7 @@ export class UsuariosTabComponent {
   readonly form = this.fb.group({
     nombre: ['', [Validators.required, Validators.maxLength(120)]],
     rolId: ['', [Validators.required]],
-    usuario: ['', [Validators.maxLength(60)]],
+    usuario: ['', [Validators.maxLength(120)]],
     password: [''],
     pin: ['', [Validators.pattern(/^(\d{4,6})?$/)]],
   });
@@ -101,8 +101,8 @@ export class UsuariosTabComponent {
     }
     if (campo === 'password') {
       if (!this.requiereLogin()) return false;
-      if (!editando) return ctrl.value.trim().length < 8;
-      return ctrl.value.length > 0 && ctrl.value.length < 8;
+      if (!editando) return ctrl.value.trim().length < 12;
+      return ctrl.value.length > 0 && ctrl.value.length < 12;
     }
     if (campo === 'pin') {
       if (!this.requierePin()) return false;
@@ -120,10 +120,10 @@ export class UsuariosTabComponent {
     if (!raw.nombre.trim()) faltantes.push('Nombre completo');
     if (!raw.rolId) faltantes.push('Rol');
     if (this.requiereLogin()) {
-      if (!raw.usuario.trim()) faltantes.push('Usuario para iniciar sesión');
-      if (!editando && raw.password.length < 8) faltantes.push('Contraseña (mín. 8 caracteres)');
-      if (editando && raw.password.length > 0 && raw.password.length < 8) {
-        faltantes.push('Nueva contraseña (mín. 8 caracteres)');
+      if (!raw.usuario.trim()) faltantes.push('Usuario o correo para iniciar sesión');
+      if (!editando && raw.password.length < 12) faltantes.push('Contraseña (mín. 12 caracteres)');
+      if (editando && raw.password.length > 0 && raw.password.length < 12) {
+        faltantes.push('Nueva contraseña (mín. 12 caracteres)');
       }
     }
     if (this.requierePin()) {

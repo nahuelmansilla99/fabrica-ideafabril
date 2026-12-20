@@ -6,6 +6,7 @@ import {
   DefinicionPermisoDto,
   EstadoDto,
   OperarioPlantaDto,
+  PanelAuditoriaDto,
   PedidoDetalleDto,
   PedidoResumenDto,
   ProductoDto,
@@ -223,6 +224,32 @@ export class ApiService {
   revocarSesionesUsuario(id: string) {
     return firstValueFrom(
       this.http.post<{ ok: true; usuario: string }>(`/api/usuarios/${id}/revocar-sesiones`, {}),
+    );
+  }
+
+  // Seguridad y auditoría de accesos
+  obtenerAuditoriaAccesos(filtros?: {
+    soloFallidos?: boolean;
+    resultado?: 'exitosos' | 'fallidos';
+    tipo?: string;
+    busqueda?: string;
+    limite?: number;
+  }) {
+    let params = new HttpParams();
+    if (filtros?.resultado) params = params.set('resultado', filtros.resultado);
+    else if (filtros?.soloFallidos) params = params.set('soloFallidos', 'true');
+    if (filtros?.tipo) params = params.set('tipo', filtros.tipo);
+    if (filtros?.busqueda?.trim()) params = params.set('busqueda', filtros.busqueda.trim());
+    if (filtros?.limite) params = params.set('limite', String(filtros.limite));
+    return firstValueFrom(this.http.get<PanelAuditoriaDto>('/api/auth/auditoria', { params }));
+  }
+
+  desbloquearAcceso(bloqueoId: string) {
+    return firstValueFrom(
+      this.http.post<{ ok: true; identificador: string }>(
+        `/api/auth/bloqueos/${bloqueoId}/desbloquear`,
+        {},
+      ),
     );
   }
 

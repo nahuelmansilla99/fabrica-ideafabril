@@ -57,7 +57,8 @@ import {
 import { PERMISOS } from '../../common/constants/permisos.constants';
 import { EstacionPlantaGuard } from '../../common/guards/estacion-planta.guard';
 import { SesionTokenPayload } from '../../common/interfaces/usuario-sesion.interface';
-import { EstacionPlanta, Usuario } from '../../database/entities';
+import { BloqueoAcceso, EstacionPlanta, Usuario } from '../../database/entities';
+import { AuditoriaAccesoService } from './auditoria-acceso.service';
 import { AuthService } from './auth.service';
 import { JwtStrategy } from './jwt.strategy';
 import { LoginLockoutService } from './login-lockout.service';
@@ -67,6 +68,10 @@ const TEST_SECRET = 'test-secret-muy-largo-para-suite-de-seguridad-2026';
 describe('Seguridad de Autenticación (JWT, Estación de Planta y Lockout)', () => {
   let jwtService: JwtService;
   let lockoutService: LoginLockoutService;
+  let auditoriaService: {
+    registrar: jest.Mock;
+    consultar: jest.Mock;
+  };
   let usuarioRepo: {
     createQueryBuilder: jest.Mock;
     findOne: jest.Mock;
@@ -91,7 +96,43 @@ describe('Seguridad de Autenticación (JWT, Estación de Planta y Lockout)', () 
 
   beforeEach(() => {
     jwtService = new JwtService({ secret: TEST_SECRET });
-    lockoutService = new LoginLockoutService();
+    const bloqueosMap = new Map<string, BloqueoAcceso>();
+    let seqBloqueo = 1;
+    const bloqueoRepoMock = {
+      findOne: jest.fn(async ({ where }: { where: Partial<BloqueoAcceso> }) => {
+        for (const fila of bloqueosMap.values()) {
+          if (where.id && fila.id !== where.id) continue;
+          if (where.clave && fila.clave !== where.clave) continue;
+          if (where.activo !== undefined && fila.activo !== where.activo)
+            continue;
+          return fila;
+        }
+        return null;
+      }),
+      create: jest.fn((data: Partial<BloqueoAcceso>) => ({
+        id: `bbbbbbbb-bbbb-4bbb-8bbb-${String(seqBloqueo++).padStart(12, '0')}`,
+        creadoEn: new Date(),
+        actualizadoEn: new Date(),
+        ...data,
+      })),
+      save: jest.fn(async (entidad: BloqueoAcceso) => {
+        bloqueosMap.set(entidad.clave, entidad);
+        return entidad;
+      }),
+      find: jest.fn(async () =>
+        Array.from(bloqueosMap.values()).filter((f) => f.activo),
+      ),
+    };
+    lockoutService = new LoginLockoutService(
+      bloqueoRepoMock as unknown as Repository<BloqueoAcceso>,
+    );
+    auditoriaService = {
+      registrar: jest.fn().mockResolvedValue(undefined),
+      consultar: jest.fn().mockResolvedValue({
+        eventos: [],
+        resumen: { ultimas24hExitosos: 0, ultimas24hFallidos: 0 },
+      }),
+    };
     usuarioRepo = {
       createQueryBuilder: jest.fn(),
       findOne: jest.fn(),
@@ -122,6 +163,7 @@ describe('Seguridad de Autenticación (JWT, Estación de Planta y Lockout)', () 
       jwtService,
       lockoutService,
       configService,
+      auditoriaService as unknown as AuditoriaAccesoService,
     );
 
     jwtStrategy = new JwtStrategy(
@@ -344,12 +386,15 @@ describe('Seguridad de Autenticación (JWT, Estación de Planta y Lockout)', () 
       ).rejects.toThrow(UnauthorizedException);
     }
 
-    // Al 6° intento, incluso con la clave correcta, responde 429 Too Many Requests
+    // Al 6° intento, incluso con la clave correcta, responde 429 Too Many Requests y registra auditoría
     try {
-      await authService.login({
-        usuario: 'admin',
-        password: 'ClaveCorrecta2026!',
-      });
+      await authService.login(
+        {
+          usuario: 'admin',
+          password: 'ClaveCorrecta2026!',
+        },
+        { ip: '190.10.20.30', userAgent: 'JestTest' },
+      );
       fail('Debería haber bloqueado el intento');
     } catch (error) {
       expect(error).toBeInstanceOf(HttpException);
@@ -357,6 +402,16 @@ describe('Seguridad de Autenticación (JWT, Estación de Planta y Lockout)', () 
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
+
+    expect(auditoriaService.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tipo: 'LOGIN',
+        identificador: 'admin',
+        exitoso: false,
+        motivo: 'CUENTA_BLOQUEADA',
+        ip: '190.10.20.30',
+      }),
+    );
   });
 
   it('bloquea temporalmente validarPin tras 5 intentos fallidos para el mismo usuarioId', async () => {

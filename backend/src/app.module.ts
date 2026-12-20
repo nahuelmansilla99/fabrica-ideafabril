@@ -21,7 +21,11 @@ import { UsuariosModule } from './modules/usuarios/usuarios.module';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
+    ThrottlerModule.forRoot({
+      errorMessage:
+        'Demasiados intentos en poco tiempo. Esperá un minuto antes de volver a intentar.',
+      throttlers: [{ ttl: 60_000, limit: 120 }],
+    }),
     TypeOrmModule.forRootAsync({
       useFactory: () => buildTypeOrmOptions(),
     }),

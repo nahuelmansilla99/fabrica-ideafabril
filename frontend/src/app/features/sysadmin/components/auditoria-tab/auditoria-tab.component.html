@@ -1,0 +1,192 @@
+<section class="space-y-6">
+  <!-- Resumen de últimas 24 horas -->
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <app-kpi-card
+      etiqueta="Accesos exitosos (24 hs)"
+      [valor]="panel().resumen.ultimas24hExitosos"
+      subtitulo="Clic para filtrar exitosos"
+      tono="exito"
+      [interactivo]="true"
+      [activo]="formFiltros.controls.resultado.value === 'exitosos'"
+      (seleccionar)="alternarFiltroResultado('exitosos')"
+    />
+    <app-kpi-card
+      etiqueta="Intentos fallidos (24 hs)"
+      [valor]="panel().resumen.ultimas24hFallidos"
+      subtitulo="Clic para filtrar fallidos"
+      [tono]="panel().resumen.ultimas24hFallidos > 0 ? 'aviso' : 'acento'"
+      [interactivo]="true"
+      [activo]="formFiltros.controls.resultado.value === 'fallidos'"
+      (seleccionar)="alternarFiltroResultado('fallidos')"
+    />
+    <app-kpi-card
+      etiqueta="Bloqueos activos ahora"
+      [valor]="panel().resumen.bloqueosActivos"
+      subtitulo="Espera progresiva persistente en DB"
+      [tono]="panel().resumen.bloqueosActivos > 0 ? 'primario' : 'acento'"
+    />
+  </div>
+
+  <!-- Bloqueos activos con desbloqueo manual -->
+  @if (panel().bloqueosActivos.length > 0) {
+    <div class="bg-estado-peligroSuave/45 border border-estado-peligro/35 rounded-tarjeta p-5 space-y-3">
+      <div class="flex items-center justify-between gap-4">
+        <div>
+          <h2 class="text-base font-extrabold text-estado-peligro">
+            Cuentas o PINs bloqueados actualmente
+          </h2>
+          <p class="text-xs text-ui-textoSuave">
+            Escala progresiva — Login: 5 fallos (5 min), 10 (30 min), 15+ (2 hs) · PIN planta: 5 fallos (1 min), 10 (5 min), 15 (10 min), 20+ (30 min). Podés desbloquear manualmente si un usuario legítimo se equivocó.
+          </p>
+        </div>
+      </div>
+
+      <div class="divide-y divide-estado-peligro/20 bg-ui-tarjeta rounded-control border border-estado-peligro/25">
+        @for (b of panel().bloqueosActivos; track b.id) {
+          <div class="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm">
+            <div class="space-y-0.5">
+              <div class="font-bold text-marca-acento flex items-center gap-2">
+                <span>{{ b.identificador }}</span>
+                <span class="px-2 py-0.5 rounded bg-ui-fondo text-[11px] font-bold text-ui-textoSuave">
+                  {{ b.tipo }}
+                </span>
+              </div>
+              <div class="text-xs text-ui-textoSuave">
+                {{ b.intentosFallidos }} intentos fallidos · Bloqueado hasta
+                <strong class="text-estado-peligro">{{ formatearFecha(b.bloqueadoHasta) }}</strong>
+              </div>
+            </div>
+            <button
+              type="button"
+              [disabled]="desbloqueandoId() === b.id"
+              (click)="desbloquear(b)"
+              class="px-3.5 py-1.5 rounded-control bg-marca-acento hover:bg-marca-acentoHover text-white text-xs font-bold transition disabled:opacity-50"
+            >
+              {{ desbloqueandoId() === b.id ? 'Desbloqueando...' : 'Desbloquear ahora' }}
+            </button>
+          </div>
+        }
+      </div>
+    </div>
+  }
+
+  <!-- Filtros y tabla de historial -->
+  <div class="bg-ui-tarjeta border border-ui-borde rounded-tarjeta p-6 shadow-sm space-y-5">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="text-lg font-extrabold text-marca-acento">Historial de auditoría de accesos</h2>
+        <p class="text-xs text-ui-textoSuave">
+          Últimos 100 eventos registrados (inicios de sesión, validaciones de PIN, bloqueos y revocaciones).
+        </p>
+      </div>
+      <button
+        type="button"
+        [disabled]="cargando()"
+        (click)="cargar()"
+        class="px-4 py-2 rounded-control border border-ui-bordeFuerte bg-ui-sutil hover:bg-ui-fondo text-xs font-bold text-marca-acento transition disabled:opacity-50"
+      >
+        {{ cargando() ? 'Actualizando...' : 'Actualizar' }}
+      </button>
+    </div>
+
+    <form
+      [formGroup]="formFiltros"
+      (ngSubmit)="cargar()"
+      class="grid grid-cols-1 md:grid-cols-5 gap-3 items-center bg-ui-sutil p-3.5 rounded-control border border-ui-borde"
+    >
+      <input
+        type="text"
+        formControlName="busqueda"
+        placeholder="Buscar por usuario, correo o IP..."
+        class="md:col-span-2 px-3 py-2 rounded-control border border-ui-bordeFuerte bg-ui-tarjeta text-sm focus:outline-none focus:ring-2 focus:ring-marca-acento"
+      />
+      <select
+        formControlName="tipo"
+        (change)="cargar()"
+        class="px-3 py-2 rounded-control border border-ui-bordeFuerte bg-ui-tarjeta text-sm focus:outline-none focus:ring-2 focus:ring-marca-acento"
+      >
+        <option value="">Todos los eventos</option>
+        <option value="LOGIN">Solo inicios de sesión</option>
+        <option value="PIN">Solo PIN de planta</option>
+        <option value="DESBLOQUEO">Desbloqueos manuales</option>
+        <option value="REVOCAR_SESIONES">Cierres de sesión</option>
+      </select>
+      <select
+        formControlName="resultado"
+        (change)="cargar()"
+        aria-label="Filtrar por resultado"
+        class="px-3 py-2 rounded-control border border-ui-bordeFuerte bg-ui-tarjeta text-sm focus:outline-none focus:ring-2 focus:ring-marca-acento"
+      >
+        <option value="">Todos los resultados</option>
+        <option value="exitosos">Solo exitosos</option>
+        <option value="fallidos">Solo fallidos</option>
+      </select>
+      <button
+        type="submit"
+        [disabled]="cargando()"
+        class="px-3.5 py-2 rounded-control bg-marca-acento hover:bg-marca-acentoHover text-white text-xs font-bold transition disabled:opacity-50"
+      >
+        Filtrar
+      </button>
+    </form>
+
+    @if (panel().eventos.length === 0) {
+      <div class="py-10 text-center text-sm text-ui-textoSuave border border-dashed border-ui-borde rounded-control">
+        No hay eventos de acceso que coincidan con los filtros seleccionados.
+      </div>
+    } @else {
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead class="text-left text-xs uppercase text-ui-textoSuave border-b border-ui-borde">
+            <tr>
+              <th class="py-2.5 pr-3">Fecha y hora</th>
+              <th class="py-2.5 pr-3">Evento</th>
+              <th class="py-2.5 pr-3">Usuario / Correo</th>
+              <th class="py-2.5 pr-3">Resultado</th>
+              <th class="py-2.5 pr-3">Detalle</th>
+              <th class="py-2.5">IP</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-ui-borde/60">
+            @for (ev of panel().eventos; track ev.id) {
+              <tr [class]="ev.exitoso ? '' : 'bg-estado-peligroSuave/20'">
+                <td class="py-2.5 pr-3 whitespace-nowrap text-xs tabular-nums text-ui-textoSuave">
+                  {{ formatearFecha(ev.creadoEn) }}
+                </td>
+                <td class="py-2.5 pr-3 whitespace-nowrap">
+                  <span class="px-2 py-0.5 rounded bg-ui-fondo text-xs font-bold text-marca-acento">
+                    {{ etiquetaTipo(ev.tipo) }}
+                  </span>
+                </td>
+                <td class="py-2.5 pr-3">
+                  <div class="font-semibold text-marca-acento">{{ ev.identificador }}</div>
+                  @if (ev.usuarioNombre && ev.usuarioNombre !== ev.identificador) {
+                    <div class="text-[11px] text-ui-textoSuave">{{ ev.usuarioNombre }}</div>
+                  }
+                </td>
+                <td class="py-2.5 pr-3 whitespace-nowrap">
+                  <span
+                    class="px-2 py-0.5 rounded text-xs font-bold"
+                    [class]="
+                      ev.exitoso
+                        ? 'bg-estado-exitoSuave text-estado-exito'
+                        : 'bg-estado-peligroSuave text-estado-peligro'
+                    "
+                  >
+                    {{ ev.exitoso ? 'Exitoso' : 'Fallido' }}
+                  </span>
+                </td>
+                <td class="py-2.5 pr-3 text-xs text-ui-texto">
+                  {{ etiquetaMotivo(ev) }}
+                </td>
+                <td class="py-2.5 whitespace-nowrap font-mono text-xs text-ui-textoSuave">
+                  {{ ev.ip || '—' }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+</section>

@@ -10,8 +10,10 @@ import {
   Patch,
   Post,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import { PERMISOS } from '../../common/constants/permisos.constants';
 import { Permisos } from '../../common/decorators/permisos.decorator';
 import { UsuarioActual } from '../../common/decorators/usuario-actual.decorator';
@@ -71,7 +73,18 @@ export class UsuariosController {
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Permisos(PERMISOS.ADMINISTRAR_SISTEMA)
-  revocarSesiones(@Param('id', ParseUUIDPipe) id: string) {
-    return this.usuariosService.revocarSesiones(id);
+  revocarSesiones(
+    @Param('id', ParseUUIDPipe) id: string,
+    @UsuarioActual() solicitante: UsuarioSesion,
+    @Req() req: Request,
+  ) {
+    return this.usuariosService.revocarSesiones(id, {
+      solicitanteNombre: solicitante.nombre,
+      ip: req.ip ?? null,
+      userAgent:
+        typeof req.headers['user-agent'] === 'string'
+          ? req.headers['user-agent']
+          : null,
+    });
   }
 }

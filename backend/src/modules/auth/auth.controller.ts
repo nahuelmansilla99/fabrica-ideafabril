@@ -4,7 +4,10 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Param,
+  ParseUUIDPipe,
   Post,
+  Query,
   Req,
   Res,
   UseGuards,
@@ -17,6 +20,8 @@ import {
   COOKIE_ESTACION_PLANTA,
   ROLES_BASE,
 } from '../../common/constants/dominio.constants';
+import { PERMISOS } from '../../common/constants/permisos.constants';
+import { Permisos } from '../../common/decorators/permisos.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { UsuarioActual } from '../../common/decorators/usuario-actual.decorator';
 import { EstacionPlantaGuard } from '../../common/guards/estacion-planta.guard';
@@ -47,14 +52,28 @@ export class AuthController {
     };
   }
 
+  private extraerContexto(req: Request) {
+    return {
+      ip: req.ip ?? null,
+      userAgent:
+        typeof req.headers['user-agent'] === 'string'
+          ? req.headers['user-agent']
+          : null,
+    };
+  }
+
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   async login(
     @Body() dto: LoginDto,
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { token, maxAgeMs, usuario } = await this.authService.login(dto);
+    const { token, maxAgeMs, usuario } = await this.authService.login(
+      dto,
+      this.extraerContexto(req),
+    );
     res.cookie(COOKIE_AUTH, token, {
       ...this.cookieBaseOptions(),
       maxAge: maxAgeMs,
@@ -141,7 +160,47 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @UseGuards(EstacionPlantaGuard)
   @Throttle({ default: { limit: 15, ttl: 60_000 } })
-  async validarPin(@Body() dto: ValidarPinDto) {
-    return this.authService.validarPin(dto);
+  async validarPin(@Body() dto: ValidarPinDto, @Req() req: Request) {
+    return this.authService.validarPin(dto, this.extraerContexto(req));
+  }
+
+  @Get('auditoria')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Permisos(PERMISOS.ADMINISTRAR_SISTEMA)
+  obtenerAuditoria(
+    @Query('soloFallidos') soloFallidos?: string,
+    @Query('resultado') resultado?: string,
+    @Query('tipo') tipo?: string,
+    @Query('busqueda') busqueda?: string,
+    @Query('limite') limite?: string,
+  ) {
+    const limiteNum = limite ? Number.parseInt(limite, 10) : undefined;
+    const resultadoValido =
+      resultado === 'exitosos' || resultado === 'fallidos'
+        ? resultado
+        : undefined;
+    return this.authService.obtenerPanelAuditoria({
+      soloFallidos: soloFallidos === 'true',
+      resultado: resultadoValido,
+      tipo: tipo?.trim() || undefined,
+      busqueda: busqueda?.trim() || undefined,
+      limite: Number.isFinite(limiteNum) ? limiteNum : undefined,
+    });
+  }
+
+  @Post('bloqueos/:id/desbloquear')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Permisos(PERMISOS.ADMINISTRAR_SISTEMA)
+  desbloquear(
+    @Param('id', ParseUUIDPipe) id: string,
+    @UsuarioActual() admin: UsuarioSesion,
+    @Req() req: Request,
+  ) {
+    return this.authService.desbloquearAcceso(
+      id,
+      admin,
+      this.extraerContexto(req),
+    );
   }
 }

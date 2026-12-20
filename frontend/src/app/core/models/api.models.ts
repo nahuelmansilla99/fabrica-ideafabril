@@ -241,3 +241,35 @@ export interface VistaPlantaDto {
 export interface TvTableroDto extends VistaPlantaDto {
   pedidos: PedidoResumenDto[];
 }
+
+export interface AuditoriaAccesoDto {
+  id: string;
+  tipo: string;
+  identificador: string;
+  usuarioId: string | null;
+  usuarioNombre: string | null;
+  exitoso: boolean;
+  motivo: string | null;
+  ip: string | null;
+  userAgent: string | null;
+  creadoEn: string;
+}
+
+export interface BloqueoAccesoDto {
+  id: string;
+  tipo: string;
+  identificador: string;
+  intentosFallidos: number;
+  bloqueadoHasta: string | null;
+  actualizadoEn: string;
+}
+
+export interface PanelAuditoriaDto {
+  eventos: AuditoriaAccesoDto[];
+  bloqueosActivos: BloqueoAccesoDto[];
+  resumen: {
+    ultimas24hExitosos: number;
+    ultimas24hFallidos: number;
+    bloqueosActivos: number;
+  };
+}

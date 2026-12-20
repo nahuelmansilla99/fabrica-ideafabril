@@ -12,6 +12,7 @@ import {
   rolRequierePin,
 } from '../../common/constants/permisos.constants';
 import { Rol, Usuario } from '../../database/entities';
+import { AuditoriaAccesoService } from '../auth/auditoria-acceso.service';
 import { ActualizarUsuarioDto, CrearUsuarioDto } from './dto/usuario.dto';
 
 @Injectable()
@@ -21,6 +22,7 @@ export class UsuariosService {
     private readonly usuarioRepo: Repository<Usuario>,
     @InjectRepository(Rol)
     private readonly rolRepo: Repository<Rol>,
+    private readonly auditoriaService?: AuditoriaAccesoService,
   ) {}
 
   listar(incluirInactivos = false): Promise<Usuario[]> {
@@ -185,13 +187,27 @@ export class UsuariosService {
     return this.usuarioRepo.save(usuario);
   }
 
-  async revocarSesiones(id: string): Promise<{ ok: true; usuario: string }> {
+  async revocarSesiones(
+    id: string,
+    contexto?: { solicitanteNombre?: string; ip?: string | null; userAgent?: string | null },
+  ): Promise<{ ok: true; usuario: string }> {
     const usuario = await this.usuarioRepo.findOne({ where: { id } });
     if (!usuario) {
       throw new NotFoundException('Usuario no encontrado.');
     }
     usuario.tokenVersion = (usuario.tokenVersion ?? 1) + 1;
     await this.usuarioRepo.save(usuario);
+    await this.auditoriaService?.registrar({
+      tipo: 'REVOCAR_SESIONES',
+      identificador: usuario.usuario ?? usuario.nombre,
+      usuarioId: usuario.id,
+      exitoso: true,
+      motivo: contexto?.solicitanteNombre
+        ? `REVOCADO_POR_${contexto.solicitanteNombre}`
+        : 'SESIONES_REVOCADAS',
+      ip: contexto?.ip,
+      userAgent: contexto?.userAgent,
+    });
     return { ok: true, usuario: usuario.nombre };
   }
 }

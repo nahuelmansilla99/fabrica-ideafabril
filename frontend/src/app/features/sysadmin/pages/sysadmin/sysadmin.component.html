@@ -53,6 +53,14 @@
       >
         PC de Planta y TV
       </button>
+      <button
+        type="button"
+        (click)="tab.set('auditoria'); error.set(null); mensaje.set(null)"
+        class="px-4 py-2 rounded-control text-sm font-bold transition"
+        [class]="tab() === 'auditoria' ? 'bg-marca-acento text-white' : 'bg-ui-tarjeta text-marca-acento border border-ui-borde'"
+      >
+        Seguridad y Auditoría
+      </button>
     </div>
 
     <app-alerta-banner tipo="error" [mensaje]="error()" [cerrable]="true" (cerrar)="error.set(null)" />
@@ -142,6 +150,13 @@
           </p>
         </section>
       </div>
+    }
+
+    @if (tab() === 'auditoria') {
+      <app-auditoria-tab
+        (exito)="mostrarExito($event)"
+        (error)="mostrarError($event)"
+      />
     }
   </main>
 </div>

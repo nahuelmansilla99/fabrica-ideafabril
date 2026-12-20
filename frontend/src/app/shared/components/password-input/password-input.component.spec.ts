@@ -52,4 +52,19 @@ describe('PasswordInputComponent', () => {
     expect(onChange).toHaveBeenCalledWith('NuevaClave2026!');
     expect(onTouched).toHaveBeenCalledTimes(1);
   });
+
+  it('vuelve a ocultar el valor cuando el formulario limpia el campo programáticamente', () => {
+    const fixture = TestBed.createComponent(PasswordInputComponent);
+    const comp = fixture.componentInstance;
+    fixture.detectChanges();
+
+    const boton = fixture.nativeElement.querySelector('button[type="button"]') as HTMLButtonElement;
+    boton.click();
+    fixture.detectChanges();
+    expect(comp.visible()).toBe(true);
+
+    comp.writeValue('');
+    fixture.detectChanges();
+    expect(comp.visible()).toBe(false);
+  });
 });

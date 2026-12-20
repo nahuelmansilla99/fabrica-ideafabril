@@ -8,7 +8,13 @@ import {
   obtenerJwtSecret,
   obtenerSessionTtlDias,
 } from '../../config/security.config';
-import { EstacionPlanta, Usuario } from '../../database/entities';
+import {
+  AuditoriaAcceso,
+  BloqueoAcceso,
+  EstacionPlanta,
+  Usuario,
+} from '../../database/entities';
+import { AuditoriaAccesoService } from './auditoria-acceso.service';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtStrategy } from './jwt.strategy';
@@ -17,7 +23,12 @@ import { LoginLockoutService } from './login-lockout.service';
 @Global()
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Usuario, EstacionPlanta]),
+    TypeOrmModule.forFeature([
+      Usuario,
+      EstacionPlanta,
+      BloqueoAcceso,
+      AuditoriaAcceso,
+    ]),
     PassportModule.register({ defaultStrategy: 'jwt' }),
     JwtModule.registerAsync({
       global: true,
@@ -34,9 +45,16 @@ import { LoginLockoutService } from './login-lockout.service';
   providers: [
     AuthService,
     LoginLockoutService,
+    AuditoriaAccesoService,
     JwtStrategy,
     EstacionPlantaGuard,
   ],
-  exports: [AuthService, LoginLockoutService, EstacionPlantaGuard, JwtModule],
+  exports: [
+    AuthService,
+    LoginLockoutService,
+    AuditoriaAccesoService,
+    EstacionPlantaGuard,
+    JwtModule,
+  ],
 })
 export class AuthModule {}

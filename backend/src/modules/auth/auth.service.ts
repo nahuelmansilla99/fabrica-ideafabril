@@ -1,4 +1,8 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -22,12 +26,21 @@ import {
 } from '../../common/interfaces/usuario-sesion.interface';
 import { obtenerSessionTtlDias } from '../../config/security.config';
 import { EstacionPlanta, Usuario } from '../../database/entities';
+import {
+  AuditoriaAccesoService,
+  FiltrosAuditoria,
+} from './auditoria-acceso.service';
 import { LoginDto, ValidarPinDto } from './dto/auth.dto';
 import {
   LoginLockoutService,
   POLITICA_LOGIN,
   POLITICA_PIN,
 } from './login-lockout.service';
+
+export interface ContextoAccesoRequest {
+  ip?: string | null;
+  userAgent?: string | null;
+}
 
 @Injectable()
 export class AuthService {
@@ -39,14 +52,32 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly lockoutService: LoginLockoutService,
     private readonly configService?: ConfigService,
+    private readonly auditoriaService?: AuditoriaAccesoService,
   ) {}
 
   async login(
     dto: LoginDto,
+    contexto?: ContextoAccesoRequest,
   ): Promise<{ token: string; maxAgeMs: number; usuario: UsuarioSesion }> {
     const usuarioNormalizado = dto.usuario.trim();
     const claveBloqueo = `login:${usuarioNormalizado.toLowerCase()}`;
-    this.lockoutService.verificarNoBloqueado(claveBloqueo, POLITICA_LOGIN);
+
+    try {
+      await this.lockoutService.verificarNoBloqueado(
+        claveBloqueo,
+        POLITICA_LOGIN,
+      );
+    } catch (error) {
+      await this.auditoriaService?.registrar({
+        tipo: 'LOGIN',
+        identificador: usuarioNormalizado,
+        exitoso: false,
+        motivo: 'CUENTA_BLOQUEADA',
+        ip: contexto?.ip,
+        userAgent: contexto?.userAgent,
+      });
+      throw error;
+    }
 
     const usuario = await this.usuarioRepo
       .createQueryBuilder('u')
@@ -60,17 +91,55 @@ export class AuthService {
       .getOne();
 
     if (!usuario || !usuario.passwordHash) {
-      this.lockoutService.registrarFallo(claveBloqueo, POLITICA_LOGIN);
+      const fallo = await this.lockoutService.registrarFallo(
+        claveBloqueo,
+        usuarioNormalizado,
+        POLITICA_LOGIN,
+      );
+      await this.auditoriaService?.registrar({
+        tipo: 'LOGIN',
+        identificador: usuarioNormalizado,
+        exitoso: false,
+        motivo: fallo.bloqueadoHasta
+          ? `CREDENCIALES_INVALIDAS_BLOQUEADO_${fallo.intentosFallidos}`
+          : 'CREDENCIALES_INVALIDAS',
+        ip: contexto?.ip,
+        userAgent: contexto?.userAgent,
+      });
       throw new UnauthorizedException('Usuario o contraseña incorrectos.');
     }
 
     const valida = await argon2.verify(usuario.passwordHash, dto.password);
     if (!valida) {
-      this.lockoutService.registrarFallo(claveBloqueo, POLITICA_LOGIN);
+      const fallo = await this.lockoutService.registrarFallo(
+        claveBloqueo,
+        usuarioNormalizado,
+        POLITICA_LOGIN,
+      );
+      await this.auditoriaService?.registrar({
+        tipo: 'LOGIN',
+        identificador: usuarioNormalizado,
+        usuarioId: usuario.id,
+        exitoso: false,
+        motivo: fallo.bloqueadoHasta
+          ? `CLAVE_INCORRECTA_BLOQUEADO_${fallo.intentosFallidos}`
+          : 'CLAVE_INCORRECTA',
+        ip: contexto?.ip,
+        userAgent: contexto?.userAgent,
+      });
       throw new UnauthorizedException('Usuario o contraseña incorrectos.');
     }
 
-    this.lockoutService.limpiar(claveBloqueo);
+    await this.lockoutService.limpiar(claveBloqueo);
+    await this.auditoriaService?.registrar({
+      tipo: 'LOGIN',
+      identificador: usuarioNormalizado,
+      usuarioId: usuario.id,
+      exitoso: true,
+      motivo: 'OK',
+      ip: contexto?.ip,
+      userAgent: contexto?.userAgent,
+    });
 
     const permisos = usuario.rol.permisos ?? [];
     const sesion: UsuarioSesion = {
@@ -227,13 +296,33 @@ export class AuthService {
     }
   }
 
-  async validarPin(dto: ValidarPinDto): Promise<{
+  async validarPin(
+    dto: ValidarPinDto,
+    contexto?: ContextoAccesoRequest,
+  ): Promise<{
     pinToken: string;
     expiraEnSegundos: number;
     usuario: { id: string; nombre: string; rolNombre: string };
   }> {
     const claveBloqueo = `pin:${dto.usuarioId}`;
-    this.lockoutService.verificarNoBloqueado(claveBloqueo, POLITICA_PIN);
+
+    try {
+      await this.lockoutService.verificarNoBloqueado(
+        claveBloqueo,
+        POLITICA_PIN,
+      );
+    } catch (error) {
+      await this.auditoriaService?.registrar({
+        tipo: 'PIN',
+        identificador: dto.usuarioId,
+        usuarioId: dto.usuarioId,
+        exitoso: false,
+        motivo: 'PIN_BLOQUEADO',
+        ip: contexto?.ip,
+        userAgent: contexto?.userAgent,
+      });
+      throw error;
+    }
 
     const usuario = await this.usuarioRepo
       .createQueryBuilder('u')
@@ -244,22 +333,61 @@ export class AuthService {
       .andWhere('rol.activo = true')
       .getOne();
 
+    const identificadorPin = usuario?.nombre ?? dto.usuarioId;
+
     if (
       !usuario ||
       !usuario.pinHash ||
       !rolRequierePin(usuario.rol.permisos ?? [])
     ) {
-      this.lockoutService.registrarFallo(claveBloqueo, POLITICA_PIN);
-      throw new UnauthorizedException('Usuario o PIN incorrecto.');
+      await this.lockoutService.registrarFallo(
+        claveBloqueo,
+        identificadorPin,
+        POLITICA_PIN,
+      );
+      await this.auditoriaService?.registrar({
+        tipo: 'PIN',
+        identificador: identificadorPin,
+        usuarioId: usuario?.id ?? null,
+        exitoso: false,
+        motivo: 'PIN_NO_AUTORIZADO',
+        ip: contexto?.ip,
+        userAgent: contexto?.userAgent,
+      });
+      throw new UnauthorizedException('PIN incorrecto.');
     }
 
     const valido = await argon2.verify(usuario.pinHash, dto.pin);
     if (!valido) {
-      this.lockoutService.registrarFallo(claveBloqueo, POLITICA_PIN);
-      throw new UnauthorizedException('Usuario o PIN incorrecto.');
+      const fallo = await this.lockoutService.registrarFallo(
+        claveBloqueo,
+        identificadorPin,
+        POLITICA_PIN,
+      );
+      await this.auditoriaService?.registrar({
+        tipo: 'PIN',
+        identificador: identificadorPin,
+        usuarioId: usuario.id,
+        exitoso: false,
+        motivo: fallo.bloqueadoHasta
+          ? `PIN_INCORRECTO_BLOQUEADO_${fallo.intentosFallidos}`
+          : 'PIN_INCORRECTO',
+        ip: contexto?.ip,
+        userAgent: contexto?.userAgent,
+      });
+      throw new UnauthorizedException('PIN incorrecto.');
     }
 
-    this.lockoutService.limpiar(claveBloqueo);
+    await this.lockoutService.limpiar(claveBloqueo);
+    await this.auditoriaService?.registrar({
+      tipo: 'PIN',
+      identificador: identificadorPin,
+      usuarioId: usuario.id,
+      exitoso: true,
+      motivo: 'OK',
+      ip: contexto?.ip,
+      userAgent: contexto?.userAgent,
+    });
 
     const expiraEnSegundos = 180;
     const payload: PinTokenPayload = {
@@ -308,5 +436,54 @@ export class AuthService {
         'Tu autorización por PIN expiró. Volvé a ingresar tu PIN.',
       );
     }
+  }
+
+  async obtenerPanelAuditoria(filtros: FiltrosAuditoria = {}) {
+    const [auditoria, bloqueosActivos] = await Promise.all([
+      this.auditoriaService
+        ? this.auditoriaService.consultar(filtros)
+        : Promise.resolve({
+            eventos: [],
+            resumen: { ultimas24hExitosos: 0, ultimas24hFallidos: 0 },
+          }),
+      this.lockoutService.listarBloqueosActivos(),
+    ]);
+
+    return {
+      eventos: auditoria.eventos,
+      bloqueosActivos: bloqueosActivos.map((b) => ({
+        id: b.id,
+        tipo: b.tipo,
+        identificador: b.identificador,
+        intentosFallidos: b.intentosFallidos,
+        bloqueadoHasta: b.bloqueadoHasta,
+        actualizadoEn: b.actualizadoEn,
+      })),
+      resumen: {
+        ...auditoria.resumen,
+        bloqueosActivos: bloqueosActivos.length,
+      },
+    };
+  }
+
+  async desbloquearAcceso(
+    bloqueoId: string,
+    admin: UsuarioSesion,
+    contexto?: ContextoAccesoRequest,
+  ): Promise<{ ok: true; identificador: string }> {
+    const desbloqueado = await this.lockoutService.desbloquearPorId(bloqueoId);
+    if (!desbloqueado) {
+      throw new NotFoundException('Bloqueo no encontrado.');
+    }
+    await this.auditoriaService?.registrar({
+      tipo: 'DESBLOQUEO',
+      identificador: desbloqueado.identificador,
+      usuarioId: admin.id,
+      exitoso: true,
+      motivo: `DESBLOQUEADO_POR_${admin.nombre}`,
+      ip: contexto?.ip,
+      userAgent: contexto?.userAgent,
+    });
+    return { ok: true, identificador: desbloqueado.identificador };
   }
 }

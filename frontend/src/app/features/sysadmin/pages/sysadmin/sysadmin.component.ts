@@ -9,11 +9,12 @@ import { ApiService } from '../../../../core/services/api.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { AlertaBannerComponent } from '../../../../shared/components/alerta-banner/alerta-banner.component';
 import { NavbarComponent } from '../../../../shared/components/navbar/navbar.component';
+import { AuditoriaTabComponent } from '../../components/auditoria-tab/auditoria-tab.component';
 import { EstadosTabComponent } from '../../components/estados-tab/estados-tab.component';
 import { RolesTabComponent } from '../../components/roles-tab/roles-tab.component';
 import { UsuariosTabComponent } from '../../components/usuarios-tab/usuarios-tab.component';
 
-type TabSysadmin = 'usuarios' | 'roles' | 'estados' | 'estacion';
+type TabSysadmin = 'usuarios' | 'roles' | 'estados' | 'estacion' | 'auditoria';
 
 @Component({
   selector: 'app-sysadmin',
@@ -24,6 +25,7 @@ type TabSysadmin = 'usuarios' | 'roles' | 'estados' | 'estacion';
     UsuariosTabComponent,
     RolesTabComponent,
     EstadosTabComponent,
+    AuditoriaTabComponent,
   ],
   templateUrl: './sysadmin.component.html',
   styleUrl: './sysadmin.component.css',

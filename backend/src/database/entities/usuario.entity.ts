@@ -21,7 +21,7 @@ export class Usuario {
   @Column({ type: 'varchar', length: 120 })
   nombre!: string;
 
-  @Column({ type: 'varchar', length: 60, unique: true, nullable: true })
+  @Column({ type: 'varchar', length: 120, unique: true, nullable: true })
   usuario!: string | null;
 
   @Column({ name: 'password_hash', type: 'text', nullable: true, select: false })

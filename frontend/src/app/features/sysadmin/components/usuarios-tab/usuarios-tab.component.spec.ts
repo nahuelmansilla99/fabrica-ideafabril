@@ -91,4 +91,45 @@ describe('UsuariosTabComponent', () => {
     expect(revocarSesionesSpy).toHaveBeenCalledWith('33333333-3333-4333-8333-333333333333');
     expect(exitoSpy).toHaveBeenCalledWith('Se cerraron todas las sesiones activas de "Admin".');
   });
+
+  it('permite mostrar y ocultar la contraseña y el PIN al crear un nuevo usuario', () => {
+    const fixture = TestBed.createComponent(UsuariosTabComponent);
+    fixture.componentRef.setInput('usuarios', []);
+    fixture.componentRef.setInput('roles', [
+      {
+        id: '44444444-4444-4444-8444-444444444444',
+        nombre: 'SUPERVISOR_PLANTA',
+        descripcion: 'Login y PIN',
+        permisos: ['VER_TABLERO', 'CARGAR_AVANCES_PLANTA'],
+        activo: true,
+        creadoEn: '',
+      },
+    ]);
+    fixture.detectChanges();
+
+    fixture.componentInstance.alCambiarRol('44444444-4444-4444-8444-444444444444');
+    fixture.detectChanges();
+
+    const inputPass = fixture.nativeElement.querySelector('#u-pass') as HTMLInputElement;
+    const btnPass = fixture.nativeElement.querySelector(
+      'button[aria-label="Mostrar contraseña"]',
+    ) as HTMLButtonElement;
+    expect(inputPass.type).toBe('password');
+    expect(btnPass).not.toBeNull();
+
+    btnPass.click();
+    fixture.detectChanges();
+    expect(inputPass.type).toBe('text');
+
+    const inputPin = fixture.nativeElement.querySelector('#u-pin') as HTMLInputElement;
+    const btnPin = fixture.nativeElement.querySelector(
+      'button[aria-label="Mostrar PIN"]',
+    ) as HTMLButtonElement;
+    expect(inputPin.type).toBe('password');
+    expect(btnPin).not.toBeNull();
+
+    btnPin.click();
+    fixture.detectChanges();
+    expect(inputPin.type).toBe('text');
+  });
 });

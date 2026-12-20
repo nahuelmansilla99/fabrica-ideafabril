@@ -1,7 +1,9 @@
 import 'dotenv/config';
 import { DataSource, DataSourceOptions } from 'typeorm';
 import {
+  AuditoriaAcceso,
   AvanceProduccion,
+  BloqueoAcceso,
   Cliente,
   Despacho,
   EstacionPlanta,
@@ -18,6 +20,7 @@ import { PermisosRolesYObjetivosDiarios1734200000000 } from '../database/migrati
 import { OrdenPlantaPedidos1734300000000 } from '../database/migrations/1734300000000-OrdenPlantaPedidos';
 import { EstacionesPlantaRevocables1734400000000 } from '../database/migrations/1734400000000-EstacionesPlantaRevocables';
 import { TokenVersionUsuarios1734500000000 } from '../database/migrations/1734500000000-TokenVersionUsuarios';
+import { AuditoriaYBloqueosAcceso1734600000000 } from '../database/migrations/1734600000000-AuditoriaYBloqueosAcceso';
 
 export const ENTIDADES = [
   Rol,
@@ -30,6 +33,8 @@ export const ENTIDADES = [
   AvanceProduccion,
   Despacho,
   EstacionPlanta,
+  BloqueoAcceso,
+  AuditoriaAcceso,
 ];
 
 export const MIGRACIONES = [
@@ -39,6 +44,7 @@ export const MIGRACIONES = [
   OrdenPlantaPedidos1734300000000,
   EstacionesPlantaRevocables1734400000000,
   TokenVersionUsuarios1734500000000,
+  AuditoriaYBloqueosAcceso1734600000000,
 ];
 
 export function buildTypeOrmOptions(): DataSourceOptions {

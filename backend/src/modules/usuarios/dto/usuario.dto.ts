@@ -17,12 +17,12 @@ export class CrearUsuarioDto {
 
   @IsOptional()
   @IsString()
-  @MaxLength(60)
+  @MaxLength(120)
   usuario?: string | null;
 
   @IsOptional()
   @IsString()
-  @MinLength(8, { message: 'La contraseña debe tener al menos 8 caracteres.' })
+  @MinLength(12, { message: 'La contraseña debe tener al menos 12 caracteres.' })
   password?: string | null;
 
   @IsOptional()
@@ -43,12 +43,12 @@ export class ActualizarUsuarioDto {
 
   @IsOptional()
   @IsString()
-  @MaxLength(60)
+  @MaxLength(120)
   usuario?: string | null;
 
   @IsOptional()
   @IsString()
-  @MinLength(8, { message: 'La contraseña debe tener al menos 8 caracteres.' })
+  @MinLength(12, { message: 'La contraseña debe tener al menos 12 caracteres.' })
   password?: string;
 
   @IsOptional()
