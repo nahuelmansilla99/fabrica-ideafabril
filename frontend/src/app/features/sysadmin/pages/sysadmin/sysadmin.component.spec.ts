@@ -41,9 +41,16 @@ describe('SysadminComponent', () => {
     }).compileComponents();
   });
 
-  it('carga usuarios, roles, estados y catálogo de permisos al iniciar', async () => {
+  it('carga usuarios, roles y estados incluyendo inactivos y omite el checkbox de mostrar inactivos', async () => {
     const fixture = TestBed.createComponent(SysadminComponent);
+    const api = TestBed.inject(ApiService);
     await fixture.componentInstance.ngOnInit();
+    fixture.detectChanges();
+
     expect(fixture.componentInstance.tab()).toBe('usuarios');
+    expect(api.listarUsuarios).toHaveBeenCalledWith(true);
+    expect(api.listarRoles).toHaveBeenCalledWith(true);
+    expect(api.listarEstados).toHaveBeenCalledWith(true);
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Mostrar inactivos');
   });
 });

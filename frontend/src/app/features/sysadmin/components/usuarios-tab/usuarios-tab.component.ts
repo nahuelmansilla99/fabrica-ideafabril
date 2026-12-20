@@ -13,6 +13,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { RolDto, UsuarioDto } from '../../../../core/models/api.models';
 import { ApiService } from '../../../../core/services/api.service';
 import { PasswordInputComponent } from '../../../../shared/components/password-input/password-input.component';
+import { ToggleSwitchComponent } from '../../../../shared/components/toggle-switch/toggle-switch.component';
 import { extraerMensajeError } from '../../../../shared/utils/formato.util';
 
 const PERMISOS_CON_LOGIN = [
@@ -29,7 +30,7 @@ const PERMISOS_CON_LOGIN = [
 @Component({
   selector: 'app-usuarios-tab',
   standalone: true,
-  imports: [ReactiveFormsModule, PasswordInputComponent],
+  imports: [ReactiveFormsModule, PasswordInputComponent, ToggleSwitchComponent],
   templateUrl: './usuarios-tab.component.html',
   styleUrl: './usuarios-tab.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -52,7 +53,11 @@ export class UsuariosTabComponent {
   readonly rolSeleccionadoId = signal('');
   readonly intentoEnvio = signal(false);
   readonly guardando = signal(false);
+  readonly cambiandoEstadoId = signal<string | null>(null);
 
+  readonly usuariosOrdenados = computed(() =>
+    [...this.usuarios()].sort((a, b) => Number(b.activo) - Number(a.activo)),
+  );
   readonly rolesActivos = computed(() => this.roles().filter((r) => r.activo));
 
   readonly rolActual = computed(() => {
@@ -208,12 +213,15 @@ export class UsuariosTabComponent {
 
   async toggleActivo(u: UsuarioDto, activo: boolean): Promise<void> {
     this.error.emit(null);
+    this.cambiandoEstadoId.set(u.id);
     try {
       if (!activo) await this.api.desactivarUsuario(u.id);
       else await this.api.actualizarUsuario(u.id, { activo: true });
       this.recargar.emit();
     } catch (err: unknown) {
       this.error.emit(extraerMensajeError(err, 'Error al actualizar el estado del usuario.'));
+    } finally {
+      this.cambiandoEstadoId.set(null);
     }
   }
 

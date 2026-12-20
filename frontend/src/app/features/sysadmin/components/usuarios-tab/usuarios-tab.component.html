@@ -221,17 +221,17 @@
         </tr>
       </thead>
       <tbody class="divide-y divide-ui-borde/60">
-        @for (u of usuarios(); track u.id) {
+        @for (u of usuariosOrdenados(); track u.id) {
           <tr
             [class]="
               usuarioEditando()?.id === u.id
                 ? 'bg-marca-primarioSuave/45'
                 : u.activo
                   ? ''
-                  : 'opacity-50 bg-ui-sutil'
+                  : 'bg-ui-sutil/70'
             "
           >
-            <td class="py-3 font-semibold text-marca-acento">
+            <td class="py-3 font-semibold text-marca-acento" [class.opacity-55]="!u.activo">
               {{ u.nombre }}
               @if (usuarioEditando()?.id === u.id) {
                 <span class="ml-2 text-[11px] font-bold px-2 py-0.5 rounded bg-marca-primario text-white">
@@ -239,12 +239,12 @@
                 </span>
               }
             </td>
-            <td class="py-3">
+            <td class="py-3" [class.opacity-55]="!u.activo">
               <span class="px-2.5 py-0.5 rounded bg-ui-fondo text-xs font-bold text-marca-acento">
                 {{ u.rol.nombre }}
               </span>
             </td>
-            <td class="py-3 font-mono text-xs text-ui-textoSuave">
+            <td class="py-3 font-mono text-xs text-ui-textoSuave" [class.opacity-55]="!u.activo">
               {{ u.usuario || 'Solo PIN en planta' }}
             </td>
             <td class="py-3 text-xs">
@@ -255,40 +255,31 @@
                 {{ u.activo ? 'Activo' : 'Inactivo' }}
               </span>
             </td>
-            <td class="py-3 text-right space-x-3">
-              <button
-                type="button"
-                (click)="editar(u)"
-                class="text-xs font-bold text-marca-acento hover:underline"
-              >
-                Editar
-              </button>
-              @if (u.activo && u.usuario) {
+            <td class="py-3 text-right">
+              <div class="inline-flex items-center justify-end gap-3">
                 <button
                   type="button"
-                  (click)="revocarSesiones(u)"
-                  class="text-xs font-semibold text-estado-aviso hover:underline"
+                  (click)="editar(u)"
+                  class="text-xs font-bold text-marca-acento hover:underline"
                 >
-                  Cerrar sesiones
+                  Editar
                 </button>
-              }
-              @if (u.activo) {
-                <button
-                  type="button"
-                  (click)="toggleActivo(u, false)"
-                  class="text-xs font-semibold text-estado-peligro hover:underline"
-                >
-                  Desactivar
-                </button>
-              } @else {
-                <button
-                  type="button"
-                  (click)="toggleActivo(u, true)"
-                  class="text-xs font-semibold text-estado-exito hover:underline"
-                >
-                  Reactivar
-                </button>
-              }
+                @if (u.activo && u.usuario) {
+                  <button
+                    type="button"
+                    (click)="revocarSesiones(u)"
+                    class="text-xs font-semibold text-estado-aviso hover:underline"
+                  >
+                    Cerrar sesiones
+                  </button>
+                }
+                <app-toggle-switch
+                  [activo]="u.activo"
+                  [deshabilitado]="cambiandoEstadoId() === u.id"
+                  [etiquetaAria]="(u.activo ? 'Desactivar' : 'Activar') + ' usuario ' + u.nombre"
+                  (cambiar)="toggleActivo(u, $event)"
+                />
+              </div>
             </td>
           </tr>
         }

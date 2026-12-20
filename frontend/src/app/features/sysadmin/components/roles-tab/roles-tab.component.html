@@ -135,24 +135,31 @@
         </tr>
       </thead>
       <tbody class="divide-y divide-ui-borde/60">
-        @for (r of roles(); track r.id) {
+        @for (r of rolesOrdenados(); track r.id) {
           <tr
             [class]="
               rolEditando()?.id === r.id
                 ? 'bg-marca-primarioSuave/45'
                 : r.activo
                   ? ''
-                  : 'opacity-50 bg-ui-sutil'
+                  : 'bg-ui-sutil/70'
             "
           >
-            <td class="py-3 font-bold text-marca-acento align-top">
+            <td class="py-3 font-bold text-marca-acento align-top" [class.opacity-55]="!r.activo">
               {{ r.nombre }}
+              @if (!r.activo) {
+                <span class="ml-1.5 text-[11px] font-semibold px-1.5 py-0.5 rounded bg-ui-borde text-ui-textoSuave">
+                  Inactivo
+                </span>
+              }
               @if (rolEditando()?.id === r.id) {
                 <span class="ml-1.5 text-[11px] px-1.5 py-0.5 rounded bg-marca-primario text-white">Editando</span>
               }
             </td>
-            <td class="py-3 text-ui-textoSuave align-top max-w-xs">{{ r.descripcion || '—' }}</td>
-            <td class="py-3 align-top">
+            <td class="py-3 text-ui-textoSuave align-top max-w-xs" [class.opacity-55]="!r.activo">
+              {{ r.descripcion || '—' }}
+            </td>
+            <td class="py-3 align-top" [class.opacity-55]="!r.activo">
               @if (r.permisos.length === 0) {
                 <span class="text-xs text-ui-textoSuave">Sin permisos asignados</span>
               } @else {
@@ -165,31 +172,22 @@
                 </div>
               }
             </td>
-            <td class="py-3 text-right align-top space-x-3 whitespace-nowrap">
-              <button
-                type="button"
-                (click)="editar(r)"
-                class="text-xs font-bold text-marca-acento hover:underline"
-              >
-                Editar
-              </button>
-              @if (r.activo) {
+            <td class="py-3 text-right align-top whitespace-nowrap">
+              <div class="inline-flex items-center justify-end gap-3">
                 <button
                   type="button"
-                  (click)="toggleActivo(r, false)"
-                  class="text-xs font-semibold text-estado-peligro hover:underline"
+                  (click)="editar(r)"
+                  class="text-xs font-bold text-marca-acento hover:underline"
                 >
-                  Desactivar
+                  Editar
                 </button>
-              } @else {
-                <button
-                  type="button"
-                  (click)="toggleActivo(r, true)"
-                  class="text-xs font-semibold text-estado-exito hover:underline"
-                >
-                  Reactivar
-                </button>
-              }
+                <app-toggle-switch
+                  [activo]="r.activo"
+                  [deshabilitado]="cambiandoEstadoId() === r.id"
+                  [etiquetaAria]="(r.activo ? 'Desactivar' : 'Activar') + ' rol ' + r.nombre"
+                  (cambiar)="toggleActivo(r, $event)"
+                />
+              </div>
             </td>
           </tr>
         }

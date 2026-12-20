@@ -132,4 +132,57 @@ describe('UsuariosTabComponent', () => {
     fixture.detectChanges();
     expect(inputPin.type).toBe('text');
   });
+
+  it('ubica usuarios inactivos al final de la lista y permite alternar estado con switch', async () => {
+    const fixture = TestBed.createComponent(UsuariosTabComponent);
+    const api = TestBed.inject(ApiService);
+    const rolBase = {
+      id: '11111111-1111-4111-8111-111111111111',
+      nombre: 'PRODUCCION',
+      descripcion: null,
+      permisos: ['CARGAR_AVANCES_PLANTA'],
+      activo: true,
+      creadoEn: '',
+    };
+    fixture.componentRef.setInput('roles', [rolBase]);
+    fixture.componentRef.setInput('usuarios', [
+      {
+        id: 'u-inactivo',
+        nombre: 'Alberto Inactivo',
+        usuario: null,
+        rolId: rolBase.id,
+        rol: rolBase,
+        activo: false,
+        creadoEn: '',
+      },
+      {
+        id: 'u-activo',
+        nombre: 'Zoe Activa',
+        usuario: null,
+        rolId: rolBase.id,
+        rol: rolBase,
+        activo: true,
+        creadoEn: '',
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.usuariosOrdenados().map((u) => u.id)).toEqual([
+      'u-activo',
+      'u-inactivo',
+    ]);
+
+    const switches = fixture.nativeElement.querySelectorAll(
+      'button[role="switch"]',
+    ) as NodeListOf<HTMLButtonElement>;
+    expect(switches.length).toBe(2);
+
+    switches[0].click();
+    await fixture.whenStable();
+    expect(api.desactivarUsuario).toHaveBeenCalledWith('u-activo');
+
+    switches[1].click();
+    await fixture.whenStable();
+    expect(api.actualizarUsuario).toHaveBeenCalledWith('u-inactivo', { activo: true });
+  });
 });

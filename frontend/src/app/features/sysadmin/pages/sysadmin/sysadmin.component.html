@@ -2,22 +2,11 @@
   <app-navbar />
 
   <main class="max-w-[1400px] w-full mx-auto px-6 py-7 flex-1 space-y-6">
-    <div class="flex items-end justify-between">
-      <div>
-        <h1 class="text-4xl font-extrabold text-marca-acento tracking-tight">Panel de Sistemas (SYSADMIN)</h1>
-        <p class="text-sm text-ui-textoSuave mt-1">
-          Gestión de usuarios, PINs de planta, roles con permisos configurables, estados de pedidos y terminales.
-        </p>
-      </div>
-      <label class="inline-flex items-center gap-2 text-sm font-semibold text-marca-acento cursor-pointer">
-        <input
-          type="checkbox"
-          [checked]="verInactivos()"
-          (change)="alCambiarInactivos($event)"
-          class="w-4 h-4 rounded"
-        />
-        Mostrar inactivos
-      </label>
+    <div>
+      <h1 class="text-4xl font-extrabold text-marca-acento tracking-tight">Panel de Sistemas (SYSADMIN)</h1>
+      <p class="text-sm text-ui-textoSuave mt-1">
+        Gestión de usuarios, PINs de planta, roles con permisos configurables, estados de pedidos y terminales.
+      </p>
     </div>
 
     <div class="flex items-center gap-2 border-b border-ui-borde pb-3">

@@ -63,4 +63,45 @@ describe('RolesTabComponent', () => {
       permisos: ['VER_TABLERO', 'REGISTRAR_DESPACHOS'],
     });
   });
+
+  it('ordena roles inactivos al final y alterna su estado mediante el switch', async () => {
+    const fixture = TestBed.createComponent(RolesTabComponent);
+    const api = TestBed.inject(ApiService);
+    fixture.componentRef.setInput('permisosDisponibles', []);
+    fixture.componentRef.setInput('roles', [
+      {
+        id: 'rol-inactivo',
+        nombre: 'A_INACTIVO',
+        descripcion: null,
+        permisos: [],
+        activo: false,
+        creadoEn: '',
+      },
+      {
+        id: 'rol-activo',
+        nombre: 'Z_ACTIVO',
+        descripcion: null,
+        permisos: [],
+        activo: true,
+        creadoEn: '',
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.rolesOrdenados().map((r) => r.id)).toEqual([
+      'rol-activo',
+      'rol-inactivo',
+    ]);
+
+    const switches = fixture.nativeElement.querySelectorAll(
+      'button[role="switch"]',
+    ) as NodeListOf<HTMLButtonElement>;
+    switches[0].click();
+    await fixture.whenStable();
+    expect(api.desactivarRol).toHaveBeenCalledWith('rol-activo');
+
+    switches[1].click();
+    await fixture.whenStable();
+    expect(api.actualizarRol).toHaveBeenCalledWith('rol-inactivo', { activo: true });
+  });
 });

@@ -1,15 +1,23 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { FormControl, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ClienteDto, ProductoDto } from '../../../../core/models/api.models';
 import { ApiService } from '../../../../core/services/api.service';
 import { AlertaBannerComponent } from '../../../../shared/components/alerta-banner/alerta-banner.component';
 import { NavbarComponent } from '../../../../shared/components/navbar/navbar.component';
+import { ToggleSwitchComponent } from '../../../../shared/components/toggle-switch/toggle-switch.component';
 import { extraerMensajeError } from '../../../../shared/utils/formato.util';
 
 @Component({
   selector: 'app-catalogos',
   standalone: true,
-  imports: [ReactiveFormsModule, NavbarComponent, AlertaBannerComponent],
+  imports: [ReactiveFormsModule, NavbarComponent, AlertaBannerComponent, ToggleSwitchComponent],
   templateUrl: './catalogos.component.html',
   styleUrl: './catalogos.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -20,8 +28,16 @@ export class CatalogosComponent implements OnInit {
 
   readonly productos = signal<ProductoDto[]>([]);
   readonly clientes = signal<ClienteDto[]>([]);
-  readonly verInactivos = signal(false);
   readonly error = signal<string | null>(null);
+  readonly cambiandoProductoId = signal<string | null>(null);
+  readonly cambiandoClienteId = signal<string | null>(null);
+
+  readonly productosOrdenados = computed(() =>
+    [...this.productos()].sort((a, b) => Number(b.activo) - Number(a.activo)),
+  );
+  readonly clientesOrdenados = computed(() =>
+    [...this.clientes()].sort((a, b) => Number(b.activo) - Number(a.activo)),
+  );
 
   readonly productoEditId = signal<string | null>(null);
   readonly formProducto = this.fb.group({
@@ -39,17 +55,10 @@ export class CatalogosComponent implements OnInit {
     await this.cargarTodo();
   }
 
-  async alCambiarInactivos(evento: Event): Promise<void> {
-    const marcado = (evento.target as HTMLInputElement).checked;
-    this.verInactivos.set(marcado);
-    await this.cargarTodo();
-  }
-
   async cargarTodo(): Promise<void> {
-    const inc = this.verInactivos();
     const [productos, clientes] = await Promise.all([
-      this.api.listarProductos(inc),
-      this.api.listarClientes(inc),
+      this.api.listarProductos(true),
+      this.api.listarClientes(true),
     ]);
     this.productos.set(productos);
     this.clientes.set(clientes);
@@ -92,12 +101,15 @@ export class CatalogosComponent implements OnInit {
 
   async toggleProducto(p: ProductoDto, activo: boolean): Promise<void> {
     this.error.set(null);
+    this.cambiandoProductoId.set(p.id);
     try {
       if (!activo) await this.api.desactivarProducto(p.id);
       else await this.api.actualizarProducto(p.id, { activo: true });
       await this.cargarTodo();
     } catch (err: unknown) {
       this.error.set(extraerMensajeError(err, 'Error al actualizar producto.'));
+    } finally {
+      this.cambiandoProductoId.set(null);
     }
   }
 
@@ -138,12 +150,15 @@ export class CatalogosComponent implements OnInit {
 
   async toggleCliente(c: ClienteDto, activo: boolean): Promise<void> {
     this.error.set(null);
+    this.cambiandoClienteId.set(c.id);
     try {
       if (!activo) await this.api.desactivarCliente(c.id);
       else await this.api.actualizarCliente(c.id, { activo: true });
       await this.cargarTodo();
     } catch (err: unknown) {
       this.error.set(extraerMensajeError(err, 'Error al actualizar cliente.'));
+    } finally {
+      this.cambiandoClienteId.set(null);
     }
   }
 }

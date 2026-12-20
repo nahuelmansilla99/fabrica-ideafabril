@@ -12,12 +12,13 @@ import {
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DefinicionPermisoDto, RolDto } from '../../../../core/models/api.models';
 import { ApiService } from '../../../../core/services/api.service';
+import { ToggleSwitchComponent } from '../../../../shared/components/toggle-switch/toggle-switch.component';
 import { extraerMensajeError } from '../../../../shared/utils/formato.util';
 
 @Component({
   selector: 'app-roles-tab',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, ToggleSwitchComponent],
   templateUrl: './roles-tab.component.html',
   styleUrl: './roles-tab.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,6 +41,11 @@ export class RolesTabComponent {
   readonly permisosSeleccionados = signal<string[]>([]);
   readonly intentoEnvio = signal(false);
   readonly guardando = signal(false);
+  readonly cambiandoEstadoId = signal<string | null>(null);
+
+  readonly rolesOrdenados = computed(() =>
+    [...this.roles()].sort((a, b) => Number(b.activo) - Number(a.activo)),
+  );
 
   readonly categorias: Array<'Oficina' | 'Planta' | 'Sistemas'> = ['Oficina', 'Planta', 'Sistemas'];
 
@@ -152,12 +158,15 @@ export class RolesTabComponent {
 
   async toggleActivo(r: RolDto, activo: boolean): Promise<void> {
     this.error.emit(null);
+    this.cambiandoEstadoId.set(r.id);
     try {
       if (!activo) await this.api.desactivarRol(r.id);
       else await this.api.actualizarRol(r.id, { activo: true });
       this.recargar.emit();
     } catch (err: unknown) {
       this.error.emit(extraerMensajeError(err, 'Error al actualizar el rol.'));
+    } finally {
+      this.cambiandoEstadoId.set(null);
     }
   }
 }

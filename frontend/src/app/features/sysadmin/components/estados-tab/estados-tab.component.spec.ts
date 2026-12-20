@@ -47,4 +47,42 @@ describe('EstadosTabComponent', () => {
       descripcion: 'Esperando insumos',
     });
   });
+
+  it('ordena estados inactivos al final y alterna su estado mediante el switch', async () => {
+    const fixture = TestBed.createComponent(EstadosTabComponent);
+    const api = TestBed.inject(ApiService);
+    fixture.componentRef.setInput('estados', [
+      {
+        id: 'est-inactivo',
+        nombre: 'ARCHIVADO',
+        descripcion: null,
+        activo: false,
+        creadoEn: '',
+      },
+      {
+        id: 'est-activo',
+        nombre: 'ABIERTO',
+        descripcion: null,
+        activo: true,
+        creadoEn: '',
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.estadosOrdenados().map((e) => e.id)).toEqual([
+      'est-activo',
+      'est-inactivo',
+    ]);
+
+    const switches = fixture.nativeElement.querySelectorAll(
+      'button[role="switch"]',
+    ) as NodeListOf<HTMLButtonElement>;
+    switches[0].click();
+    await fixture.whenStable();
+    expect(api.desactivarEstado).toHaveBeenCalledWith('est-activo');
+
+    switches[1].click();
+    await fixture.whenStable();
+    expect(api.actualizarEstado).toHaveBeenCalledWith('est-inactivo', { activo: true });
+  });
 });

@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  computed,
   inject,
   input,
   output,
@@ -11,12 +12,13 @@ import {
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { EstadoDto } from '../../../../core/models/api.models';
 import { ApiService } from '../../../../core/services/api.service';
+import { ToggleSwitchComponent } from '../../../../shared/components/toggle-switch/toggle-switch.component';
 import { extraerMensajeError } from '../../../../shared/utils/formato.util';
 
 @Component({
   selector: 'app-estados-tab',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, ToggleSwitchComponent],
   templateUrl: './estados-tab.component.html',
   styleUrl: './estados-tab.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -37,6 +39,11 @@ export class EstadosTabComponent {
   readonly estadoEditando = signal<EstadoDto | null>(null);
   readonly intentoEnvio = signal(false);
   readonly guardando = signal(false);
+  readonly cambiandoEstadoId = signal<string | null>(null);
+
+  readonly estadosOrdenados = computed(() =>
+    [...this.estados()].sort((a, b) => Number(b.activo) - Number(a.activo)),
+  );
 
   readonly form = this.fb.group({
     nombre: ['', [Validators.required, Validators.maxLength(50)]],
@@ -107,12 +114,15 @@ export class EstadosTabComponent {
 
   async toggleActivo(e: EstadoDto, activo: boolean): Promise<void> {
     this.error.emit(null);
+    this.cambiandoEstadoId.set(e.id);
     try {
       if (!activo) await this.api.desactivarEstado(e.id);
       else await this.api.actualizarEstado(e.id, { activo: true });
       this.recargar.emit();
     } catch (err: unknown) {
       this.error.emit(extraerMensajeError(err, 'Error al actualizar el estado.'));
+    } finally {
+      this.cambiandoEstadoId.set(null);
     }
   }
 }

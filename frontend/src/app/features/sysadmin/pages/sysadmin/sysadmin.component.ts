@@ -37,7 +37,6 @@ export class SysadminComponent implements OnInit {
 
   readonly origenActual = typeof window !== 'undefined' ? window.location.origin : '';
   readonly tab = signal<TabSysadmin>('usuarios');
-  readonly verInactivos = signal(false);
   readonly error = signal<string | null>(null);
   readonly mensaje = signal<string | null>(null);
 
@@ -50,17 +49,11 @@ export class SysadminComponent implements OnInit {
     await this.cargarTodo();
   }
 
-  async alCambiarInactivos(evento: Event): Promise<void> {
-    this.verInactivos.set((evento.target as HTMLInputElement).checked);
-    await this.cargarTodo();
-  }
-
   async cargarTodo(): Promise<void> {
-    const inc = this.verInactivos();
     const [usuarios, roles, estados, permisos] = await Promise.all([
-      this.api.listarUsuarios(inc),
-      this.api.listarRoles(inc),
-      this.api.listarEstados(inc),
+      this.api.listarUsuarios(true),
+      this.api.listarRoles(true),
+      this.api.listarEstados(true),
       this.api.obtenerPermisosDisponibles(),
     ]);
     this.usuarios.set(usuarios);

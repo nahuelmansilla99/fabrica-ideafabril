@@ -29,6 +29,10 @@ describe('CatalogosComponent', () => {
             listarProductos: jest.fn().mockResolvedValue([]),
             listarClientes: jest.fn().mockResolvedValue([]),
             crearProducto: crearProductoSpy,
+            actualizarProducto: jest.fn().mockResolvedValue({}),
+            desactivarProducto: jest.fn().mockResolvedValue({}),
+            actualizarCliente: jest.fn().mockResolvedValue({}),
+            desactivarCliente: jest.fn().mockResolvedValue({}),
           },
         },
         {
@@ -57,5 +61,55 @@ describe('CatalogosComponent', () => {
     comp.formProducto.setValue({ nombre: 'Tapa nueva', unidadesPorBulto: 50 });
     await comp.guardarProducto();
     expect(crearProductoSpy).toHaveBeenCalledWith({ nombre: 'Tapa nueva', unidadesPorBulto: 50 });
+  });
+
+  it('carga incluyendo inactivos, los ordena al final y permite alternar estado con switch', async () => {
+    const fixture = TestBed.createComponent(CatalogosComponent);
+    const api = TestBed.inject(ApiService);
+    (api.listarProductos as jest.Mock).mockResolvedValue([
+      { id: 'p-inactivo', nombre: 'A Tapa vieja', unidadesPorBulto: 20, activo: false, creadoEn: '' },
+      { id: 'p-activo', nombre: 'Z Tapa activa', unidadesPorBulto: 44, activo: true, creadoEn: '' },
+    ]);
+    (api.listarClientes as jest.Mock).mockResolvedValue([
+      { id: 'c-inactivo', nombre: 'A Cliente viejo', observaciones: null, activo: false, creadoEn: '' },
+      { id: 'c-activo', nombre: 'Z Cliente activo', observaciones: null, activo: true, creadoEn: '' },
+    ]);
+
+    await fixture.componentInstance.ngOnInit();
+    fixture.detectChanges();
+
+    expect(api.listarProductos).toHaveBeenCalledWith(true);
+    expect(api.listarClientes).toHaveBeenCalledWith(true);
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Mostrar inactivos');
+
+    expect(fixture.componentInstance.productosOrdenados().map((p) => p.id)).toEqual([
+      'p-activo',
+      'p-inactivo',
+    ]);
+    expect(fixture.componentInstance.clientesOrdenados().map((c) => c.id)).toEqual([
+      'c-activo',
+      'c-inactivo',
+    ]);
+
+    const switches = fixture.nativeElement.querySelectorAll(
+      'button[role="switch"]',
+    ) as NodeListOf<HTMLButtonElement>;
+    expect(switches.length).toBe(4);
+
+    switches[0].click();
+    await fixture.whenStable();
+    expect(api.desactivarProducto).toHaveBeenCalledWith('p-activo');
+
+    switches[1].click();
+    await fixture.whenStable();
+    expect(api.actualizarProducto).toHaveBeenCalledWith('p-inactivo', { activo: true });
+
+    switches[2].click();
+    await fixture.whenStable();
+    expect(api.desactivarCliente).toHaveBeenCalledWith('c-activo');
+
+    switches[3].click();
+    await fixture.whenStable();
+    expect(api.actualizarCliente).toHaveBeenCalledWith('c-inactivo', { activo: true });
   });
 });
