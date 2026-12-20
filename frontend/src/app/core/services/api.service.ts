@@ -220,6 +220,12 @@ export class ApiService {
     return firstValueFrom(this.http.delete(`/api/usuarios/${id}`));
   }
 
+  revocarSesionesUsuario(id: string) {
+    return firstValueFrom(
+      this.http.post<{ ok: true; usuario: string }>(`/api/usuarios/${id}/revocar-sesiones`, {}),
+    );
+  }
+
   // Roles y Estados
   obtenerPermisosDisponibles() {
     return firstValueFrom(this.http.get<DefinicionPermisoDto[]>('/api/roles/permisos-disponibles'));

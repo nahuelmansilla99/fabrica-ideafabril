@@ -1,4 +1,5 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as argon2 from 'argon2';
@@ -19,6 +20,7 @@ import {
   SesionTokenPayload,
   UsuarioSesion,
 } from '../../common/interfaces/usuario-sesion.interface';
+import { obtenerSessionTtlDias } from '../../config/security.config';
 import { EstacionPlanta, Usuario } from '../../database/entities';
 import { LoginDto, ValidarPinDto } from './dto/auth.dto';
 import {
@@ -36,6 +38,7 @@ export class AuthService {
     private readonly estacionRepo: Repository<EstacionPlanta>,
     private readonly jwtService: JwtService,
     private readonly lockoutService: LoginLockoutService,
+    private readonly configService?: ConfigService,
   ) {}
 
   async login(
@@ -86,20 +89,21 @@ export class AuthService {
       sesion.rolNombre === ROLES_BASE.ESTACION_PLANTA ||
       (permisos.includes(PERMISOS.ACCESO_ESTACION_PLANTA) && !tieneOficina);
 
-    const expiresIn = esSoloEstacion ? '365d' : '12h';
-    const maxAgeMs = esSoloEstacion
-      ? 365 * 24 * 60 * 60 * 1000
-      : 12 * 60 * 60 * 1000;
+    const diasSesionOficina = obtenerSessionTtlDias(this.configService);
+    const diasSesion = esSoloEstacion ? 365 : diasSesionOficina;
+    const expiresInSegundos = diasSesion * 24 * 60 * 60;
+    const maxAgeMs = expiresInSegundos * 1000;
 
     const payload: SesionTokenPayload = {
       sub: sesion.id,
       rolNombre: sesion.rolNombre,
       permisos,
+      tokenVersion: usuario.tokenVersion ?? 1,
       tipo: JWT_TOKEN_TIPO.SESION,
     };
 
     const token = await this.jwtService.signAsync(payload, {
-      expiresIn,
+      expiresIn: expiresInSegundos,
       audience: JWT_AUDIENCE.SESION,
     });
 
@@ -198,6 +202,14 @@ export class AuthService {
       });
 
       if (!usuario || !usuario.rol?.activo) {
+        return false;
+      }
+
+      const versionActual = usuario.tokenVersion ?? 1;
+      if (
+        typeof payload.tokenVersion !== 'number' ||
+        payload.tokenVersion !== versionActual
+      ) {
         return false;
       }
 

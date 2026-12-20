@@ -1,5 +1,6 @@
 import {
   obtenerJwtSecret,
+  obtenerSessionTtlDias,
   obtenerTrustProxyHops,
   validarConfiguracionSeguridad,
 } from './security.config';
@@ -53,6 +54,30 @@ describe('security.config', () => {
 
       process.env.TRUST_PROXY_HOPS = 'abc';
       expect(() => obtenerTrustProxyHops()).toThrow(/TRUST_PROXY_HOPS/);
+    });
+  });
+
+  describe('obtenerSessionTtlDias', () => {
+    it('usa 30 días por defecto y acepta enteros entre 1 y 365', () => {
+      delete process.env.SESSION_TTL_DAYS;
+      expect(obtenerSessionTtlDias()).toBe(30);
+
+      process.env.SESSION_TTL_DAYS = '15';
+      expect(obtenerSessionTtlDias()).toBe(15);
+
+      process.env.SESSION_TTL_DAYS = '365';
+      expect(obtenerSessionTtlDias()).toBe(365);
+    });
+
+    it('rechaza valores fuera de rango o mal formateados', () => {
+      process.env.SESSION_TTL_DAYS = '0';
+      expect(() => obtenerSessionTtlDias()).toThrow(/SESSION_TTL_DAYS/);
+
+      process.env.SESSION_TTL_DAYS = '400';
+      expect(() => obtenerSessionTtlDias()).toThrow(/SESSION_TTL_DAYS/);
+
+      process.env.SESSION_TTL_DAYS = '15d';
+      expect(() => obtenerSessionTtlDias()).toThrow(/SESSION_TTL_DAYS/);
     });
   });
 

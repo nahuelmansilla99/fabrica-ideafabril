@@ -108,18 +108,21 @@ describe('Seguridad de Autenticación (JWT, Estación de Planta y Lockout)', () 
       update: jest.fn().mockResolvedValue({ affected: 1 }),
     };
 
+    const configService = {
+      get: jest.fn((key: string) => {
+        if (key === 'JWT_SECRET') return TEST_SECRET;
+        if (key === 'SESSION_TTL_DAYS') return '14';
+        return undefined;
+      }),
+    } as unknown as ConfigService;
+
     authService = new AuthService(
       usuarioRepo as unknown as Repository<Usuario>,
       estacionRepo as unknown as Repository<EstacionPlanta>,
       jwtService,
       lockoutService,
+      configService,
     );
-
-    const configService = {
-      get: jest.fn((key: string) =>
-        key === 'JWT_SECRET' ? TEST_SECRET : undefined,
-      ),
-    } as unknown as ConfigService;
 
     jwtStrategy = new JwtStrategy(
       configService,
@@ -139,6 +142,7 @@ describe('Seguridad de Autenticación (JWT, Estación de Planta y Lockout)', () 
       pinHash,
       rolId: '22222222-2222-4222-8222-222222222222',
       activo: true,
+      tokenVersion: 1,
       rol: {
         nombre: ROLES_BASE.SYSADMIN,
         permisos: [
@@ -233,6 +237,7 @@ describe('Seguridad de Autenticación (JWT, Estación de Planta y Lockout)', () 
         sub: '33333333-3333-4333-8333-333333333333',
         rolNombre: ROLES_BASE.ESTACION_PLANTA,
         permisos: [PERMISOS.ACCESO_ESTACION_PLANTA],
+        tokenVersion: 1,
         tipo: JWT_TOKEN_TIPO.SESION,
       },
       { expiresIn: '365d', audience: JWT_AUDIENCE.SESION },
@@ -260,6 +265,7 @@ describe('Seguridad de Autenticación (JWT, Estación de Planta y Lockout)', () 
     usuarioRepo.findOne.mockResolvedValue({
       id: '33333333-3333-4333-8333-333333333333',
       activo: true,
+      tokenVersion: 1,
       rol: {
         nombre: ROLES_BASE.ESTACION_PLANTA,
         permisos: [PERMISOS.ACCESO_ESTACION_PLANTA],
@@ -267,6 +273,51 @@ describe('Seguridad de Autenticación (JWT, Estación de Planta y Lockout)', () 
       },
     });
     await expect(estacionGuard.canActivate(ctx)).resolves.toBe(true);
+  });
+
+  it('respeta SESSION_TTL_DAYS e invalida tokens previos cuando cambia tokenVersion en DB', async () => {
+    const passwordHash = await argon2.hash('ClaveSegura2026!');
+    const admin = {
+      id: '77777777-7777-4777-8777-777777777777',
+      nombre: 'Dirección',
+      usuario: 'admin',
+      passwordHash,
+      rolId: '88888888-8888-4888-8888-888888888888',
+      activo: true,
+      tokenVersion: 2,
+      rol: {
+        nombre: ROLES_BASE.ADMIN,
+        permisos: [PERMISOS.VER_TABLERO],
+        activo: true,
+      },
+    };
+
+    usuarioRepo.createQueryBuilder.mockReturnValue(crearQbUsuario(admin));
+    const { token, maxAgeMs } = await authService.login({
+      usuario: 'admin',
+      password: 'ClaveSegura2026!',
+    });
+
+    // ConfigService mock configurado con SESSION_TTL_DAYS = '14'
+    expect(maxAgeMs).toBe(14 * 24 * 60 * 60 * 1000);
+
+    const payload = jwtService.verify<SesionTokenPayload>(token, {
+      audience: JWT_AUDIENCE.SESION,
+    });
+    expect(payload.tokenVersion).toBe(2);
+
+    // Coincide con tokenVersion=2 -> válido
+    usuarioRepo.findOne.mockResolvedValue({ ...admin, tokenVersion: 2 });
+    await expect(jwtStrategy.validate(payload)).resolves.toMatchObject({
+      id: admin.id,
+    });
+
+    // Al incrementar tokenVersion (ej. cambio de clave o revocar sesiones) -> rechazado inmediatamente
+    usuarioRepo.findOne.mockResolvedValue({ ...admin, tokenVersion: 3 });
+    await expect(jwtStrategy.validate(payload)).rejects.toThrow(
+      UnauthorizedException,
+    );
+    expect(await authService.validarSesionActivaParaEstacion(token)).toBe(false);
   });
 
   it('bloquea temporalmente login tras 5 intentos fallidos para el mismo usuario', async () => {

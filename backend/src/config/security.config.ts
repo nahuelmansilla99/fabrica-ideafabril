@@ -10,6 +10,9 @@ const SECRETOS_INSEGUROS = new Set([
 const LONGITUD_MINIMA_JWT_SECRET = 32;
 const DEV_JWT_SECRET_FALLBACK =
   'dev-only-jwt-secret-local-no-usar-en-produccion-32chars';
+const SESSION_TTL_DIAS_POR_DEFECTO = 30;
+const SESSION_TTL_DIAS_MIN = 1;
+const SESSION_TTL_DIAS_MAX = 365;
 
 export function esProduccion(configService?: ConfigService): boolean {
   const nodeEnv =
@@ -63,9 +66,35 @@ export function obtenerTrustProxyHops(
   return parsed;
 }
 
+export function obtenerSessionTtlDias(configService?: ConfigService): number {
+  const raw = (
+    configService?.get<string>('SESSION_TTL_DAYS') ??
+    process.env.SESSION_TTL_DAYS ??
+    ''
+  ).trim();
+
+  if (raw === '') {
+    return SESSION_TTL_DIAS_POR_DEFECTO;
+  }
+
+  const parsed = Number.parseInt(raw, 10);
+  if (
+    !Number.isInteger(parsed) ||
+    String(parsed) !== raw ||
+    parsed < SESSION_TTL_DIAS_MIN ||
+    parsed > SESSION_TTL_DIAS_MAX
+  ) {
+    throw new Error(
+      `[Seguridad] SESSION_TTL_DAYS inválido ("${raw}"). Debe ser un entero entre ${SESSION_TTL_DIAS_MIN} y ${SESSION_TTL_DIAS_MAX} días.`,
+    );
+  }
+  return parsed;
+}
+
 export function validarConfiguracionSeguridad(): void {
   obtenerJwtSecret();
   obtenerTrustProxyHops();
+  obtenerSessionTtlDias();
 
   if (esProduccion()) {
     const dbPassword = (process.env.DB_PASSWORD ?? '').trim();

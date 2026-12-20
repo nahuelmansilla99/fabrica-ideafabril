@@ -67,4 +67,19 @@ describe('LoginComponent', () => {
     await comp.enviar();
     expect(navSpy).toHaveBeenCalledWith('/planta');
   });
+
+  it('permite mostrar y ocultar la contraseña con el botón del ojito', () => {
+    const fixture = TestBed.createComponent(LoginComponent);
+    fixture.detectChanges();
+
+    const input = fixture.nativeElement.querySelector('#login-password') as HTMLInputElement;
+    const toggle = fixture.nativeElement.querySelector(
+      'button[aria-label="Mostrar contraseña"]',
+    ) as HTMLButtonElement;
+
+    expect(input.type).toBe('password');
+    toggle.click();
+    fixture.detectChanges();
+    expect(input.type).toBe('text');
+  });
 });

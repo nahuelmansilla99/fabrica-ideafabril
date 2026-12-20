@@ -17,6 +17,7 @@ import { PinHashNullableParaEstacion1734100000000 } from '../database/migrations
 import { PermisosRolesYObjetivosDiarios1734200000000 } from '../database/migrations/1734200000000-PermisosRolesYObjetivosDiarios';
 import { OrdenPlantaPedidos1734300000000 } from '../database/migrations/1734300000000-OrdenPlantaPedidos';
 import { EstacionesPlantaRevocables1734400000000 } from '../database/migrations/1734400000000-EstacionesPlantaRevocables';
+import { TokenVersionUsuarios1734500000000 } from '../database/migrations/1734500000000-TokenVersionUsuarios';
 
 export const ENTIDADES = [
   Rol,
@@ -37,6 +38,7 @@ export const MIGRACIONES = [
   PermisosRolesYObjetivosDiarios1734200000000,
   OrdenPlantaPedidos1734300000000,
   EstacionesPlantaRevocables1734400000000,
+  TokenVersionUsuarios1734500000000,
 ];
 
 export function buildTypeOrmOptions(): DataSourceOptions {

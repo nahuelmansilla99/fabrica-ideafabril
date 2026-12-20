@@ -3,6 +3,8 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -63,5 +65,13 @@ export class UsuariosController {
     @UsuarioActual() solicitante: UsuarioSesion,
   ) {
     return this.usuariosService.desactivar(id, solicitante.id);
+  }
+
+  @Post(':id/revocar-sesiones')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Permisos(PERMISOS.ADMINISTRAR_SISTEMA)
+  revocarSesiones(@Param('id', ParseUUIDPipe) id: string) {
+    return this.usuariosService.revocarSesiones(id);
   }
 }

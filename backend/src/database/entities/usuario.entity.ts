@@ -40,6 +40,9 @@ export class Usuario {
   @Column({ type: 'boolean', default: true })
   activo!: boolean;
 
+  @Column({ name: 'token_version', type: 'int', default: 1 })
+  tokenVersion!: number;
+
   @CreateDateColumn({ name: 'creado_en', type: 'timestamptz' })
   creadoEn!: Date;
 

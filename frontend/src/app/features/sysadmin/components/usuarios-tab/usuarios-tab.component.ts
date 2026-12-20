@@ -12,6 +12,7 @@ import {
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RolDto, UsuarioDto } from '../../../../core/models/api.models';
 import { ApiService } from '../../../../core/services/api.service';
+import { PasswordInputComponent } from '../../../../shared/components/password-input/password-input.component';
 import { extraerMensajeError } from '../../../../shared/utils/formato.util';
 
 const PERMISOS_CON_LOGIN = [
@@ -28,7 +29,7 @@ const PERMISOS_CON_LOGIN = [
 @Component({
   selector: 'app-usuarios-tab',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, PasswordInputComponent],
   templateUrl: './usuarios-tab.component.html',
   styleUrl: './usuarios-tab.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -100,8 +101,8 @@ export class UsuariosTabComponent {
     }
     if (campo === 'password') {
       if (!this.requiereLogin()) return false;
-      if (!editando) return ctrl.value.trim().length < 6;
-      return ctrl.value.length > 0 && ctrl.value.length < 6;
+      if (!editando) return ctrl.value.trim().length < 8;
+      return ctrl.value.length > 0 && ctrl.value.length < 8;
     }
     if (campo === 'pin') {
       if (!this.requierePin()) return false;
@@ -120,9 +121,9 @@ export class UsuariosTabComponent {
     if (!raw.rolId) faltantes.push('Rol');
     if (this.requiereLogin()) {
       if (!raw.usuario.trim()) faltantes.push('Usuario para iniciar sesión');
-      if (!editando && raw.password.length < 6) faltantes.push('Contraseña (mín. 6 caracteres)');
-      if (editando && raw.password.length > 0 && raw.password.length < 6) {
-        faltantes.push('Nueva contraseña (mín. 6 caracteres)');
+      if (!editando && raw.password.length < 8) faltantes.push('Contraseña (mín. 8 caracteres)');
+      if (editando && raw.password.length > 0 && raw.password.length < 8) {
+        faltantes.push('Nueva contraseña (mín. 8 caracteres)');
       }
     }
     if (this.requierePin()) {
@@ -213,6 +214,16 @@ export class UsuariosTabComponent {
       this.recargar.emit();
     } catch (err: unknown) {
       this.error.emit(extraerMensajeError(err, 'Error al actualizar el estado del usuario.'));
+    }
+  }
+
+  async revocarSesiones(u: UsuarioDto): Promise<void> {
+    this.error.emit(null);
+    try {
+      await this.api.revocarSesionesUsuario(u.id);
+      this.exito.emit(`Se cerraron todas las sesiones activas de "${u.nombre}".`);
+    } catch (err: unknown) {
+      this.error.emit(extraerMensajeError(err, 'No se pudieron cerrar las sesiones del usuario.'));
     }
   }
 }

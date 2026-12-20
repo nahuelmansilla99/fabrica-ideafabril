@@ -3,7 +3,10 @@ import { ApiService } from '../../../../core/services/api.service';
 import { UsuariosTabComponent } from './usuarios-tab.component';
 
 describe('UsuariosTabComponent', () => {
+  const revocarSesionesSpy = jest.fn();
+
   beforeEach(async () => {
+    revocarSesionesSpy.mockReset();
     await TestBed.configureTestingModule({
       imports: [UsuariosTabComponent],
       providers: [
@@ -13,6 +16,7 @@ describe('UsuariosTabComponent', () => {
             crearUsuario: jest.fn(),
             actualizarUsuario: jest.fn(),
             desactivarUsuario: jest.fn(),
+            revocarSesionesUsuario: revocarSesionesSpy,
           },
         },
       ],
@@ -56,5 +60,35 @@ describe('UsuariosTabComponent', () => {
     expect(comp.requierePin()).toBe(true);
     expect(fixture.nativeElement.querySelector('#u-pin')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('#u-usuario')).toBeNull();
+  });
+
+  it('invoca la revocación de sesiones activas de un usuario', async () => {
+    revocarSesionesSpy.mockResolvedValue({ ok: true, usuario: 'Admin' });
+    const fixture = TestBed.createComponent(UsuariosTabComponent);
+    const exitoSpy = jest.fn();
+    fixture.componentInstance.exito.subscribe(exitoSpy);
+    fixture.componentRef.setInput('usuarios', []);
+    fixture.componentRef.setInput('roles', []);
+    fixture.detectChanges();
+
+    await fixture.componentInstance.revocarSesiones({
+      id: '33333333-3333-4333-8333-333333333333',
+      nombre: 'Admin',
+      usuario: 'admin',
+      rolId: '11111111-1111-4111-8111-111111111111',
+      rol: {
+        id: '11111111-1111-4111-8111-111111111111',
+        nombre: 'ADMIN',
+        descripcion: null,
+        permisos: ['VER_TABLERO'],
+        activo: true,
+        creadoEn: '',
+      },
+      activo: true,
+      creadoEn: '',
+    });
+
+    expect(revocarSesionesSpy).toHaveBeenCalledWith('33333333-3333-4333-8333-333333333333');
+    expect(exitoSpy).toHaveBeenCalledWith('Se cerraron todas las sesiones activas de "Admin".');
   });
 });

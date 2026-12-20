@@ -13,6 +13,7 @@ export interface SesionTokenPayload {
   sub: string;
   rolNombre: string;
   permisos: string[];
+  tokenVersion: number;
   tipo: typeof JWT_TOKEN_TIPO.SESION;
 }
 

@@ -4,7 +4,10 @@ import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { EstacionPlantaGuard } from '../../common/guards/estacion-planta.guard';
-import { obtenerJwtSecret } from '../../config/security.config';
+import {
+  obtenerJwtSecret,
+  obtenerSessionTtlDias,
+} from '../../config/security.config';
 import { EstacionPlanta, Usuario } from '../../database/entities';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
@@ -21,7 +24,9 @@ import { LoginLockoutService } from './login-lockout.service';
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
         secret: obtenerJwtSecret(configService),
-        signOptions: { expiresIn: '12h' },
+        signOptions: {
+          expiresIn: obtenerSessionTtlDias(configService) * 24 * 60 * 60,
+        },
       }),
     }),
   ],

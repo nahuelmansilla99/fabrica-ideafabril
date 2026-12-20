@@ -4,12 +4,13 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../../core/services/auth.service';
 import { RelojService } from '../../../../core/services/reloj.service';
 import { AlertaBannerComponent } from '../../../../shared/components/alerta-banner/alerta-banner.component';
+import { PasswordInputComponent } from '../../../../shared/components/password-input/password-input.component';
 import { extraerMensajeError } from '../../../../shared/utils/formato.util';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, AlertaBannerComponent],
+  imports: [ReactiveFormsModule, RouterLink, AlertaBannerComponent, PasswordInputComponent],
   templateUrl: './login.component.html',
   styleUrl: './login.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

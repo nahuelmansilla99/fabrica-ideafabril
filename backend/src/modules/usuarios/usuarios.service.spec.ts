@@ -12,6 +12,7 @@ describe('UsuariosService (validación dinámica por permisos del rol)', () => {
     createQueryBuilder: jest.Mock;
     create: jest.Mock;
     save: jest.Mock;
+    findOne: jest.Mock;
     findOneOrFail: jest.Mock;
   };
 
@@ -28,9 +29,10 @@ describe('UsuariosService (validación dinámica por permisos del rol)', () => {
     usuarioRepo = {
       createQueryBuilder: jest.fn().mockReturnValue(qbMock),
       create: jest.fn((x: unknown) => x),
+      findOne: jest.fn(),
       save: jest.fn(async (x: Record<string, unknown>) => ({
         ...x,
-        id: '11111111-1111-4111-8111-111111111111',
+        id: (x.id as string | undefined) ?? '11111111-1111-4111-8111-111111111111',
       })),
       findOneOrFail: jest.fn(async () => ({
         id: '11111111-1111-4111-8111-111111111111',
@@ -88,5 +90,32 @@ describe('UsuariosService (validación dinámica por permisos del rol)', () => {
         rolId: '33333333-3333-4333-8333-333333333333',
       }),
     ).rejects.toThrow(BadRequestException);
+  });
+
+  it('incrementa tokenVersion al cambiar contraseña o revocar sesiones de un usuario', async () => {
+    const usuarioExistente = {
+      id: '44444444-4444-4444-8444-444444444444',
+      nombre: 'Admin',
+      usuario: 'admin',
+      rolId: '22222222-2222-4222-8222-222222222222',
+      activo: true,
+      tokenVersion: 1,
+      rol: {
+        nombre: ROLES_BASE.ADMIN,
+        permisos: PERMISOS_POR_ROL_BASE.ADMIN,
+      },
+    };
+    usuarioRepo.findOne.mockResolvedValue(usuarioExistente);
+
+    await service.actualizar(
+      usuarioExistente.id,
+      { password: 'NuevaClaveSegura2026!' },
+      '99999999-9999-4999-8999-999999999999',
+    );
+    expect(usuarioExistente.tokenVersion).toBe(2);
+
+    const res = await service.revocarSesiones(usuarioExistente.id);
+    expect(res).toEqual({ ok: true, usuario: 'Admin' });
+    expect(usuarioExistente.tokenVersion).toBe(3);
   });
 });

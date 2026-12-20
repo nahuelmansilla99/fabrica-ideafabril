@@ -37,6 +37,7 @@ services:
       DB_AUTO_SEED: ${DB_AUTO_SEED:-false}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
+      SESSION_TTL_DAYS: ${SESSION_TTL_DAYS:-30}
       JWT_SECRET: ${JWT_SECRET:?Definir JWT_SECRET en Dokploy}
       TV_TOKEN: ${TV_TOKEN:?Definir TV_TOKEN en Dokploy}
       CORS_ORIGIN: ${CORS_ORIGIN:-https://interno.ideafabril.com}

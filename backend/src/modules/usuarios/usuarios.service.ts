@@ -131,10 +131,15 @@ export class UsuariosService {
       usuario.usuario = normalizado;
     }
 
+    let revocarSesionesActivas = false;
+
     if (dto.rolId !== undefined) {
       const rol = await this.rolRepo.findOne({ where: { id: dto.rolId, activo: true } });
       if (!rol) {
         throw new BadRequestException('El rol seleccionado no existe o está inactivo.');
+      }
+      if (rol.id !== usuario.rolId) {
+        revocarSesionesActivas = true;
       }
       usuario.rolId = rol.id;
       usuario.rol = rol;
@@ -142,6 +147,7 @@ export class UsuariosService {
 
     if (dto.password) {
       usuario.passwordHash = await argon2.hash(dto.password);
+      revocarSesionesActivas = true;
     }
 
     if (dto.pin) {
@@ -149,7 +155,14 @@ export class UsuariosService {
     }
 
     if (dto.activo !== undefined) {
+      if (dto.activo === false) {
+        revocarSesionesActivas = true;
+      }
       usuario.activo = dto.activo;
+    }
+
+    if (revocarSesionesActivas) {
+      usuario.tokenVersion = (usuario.tokenVersion ?? 1) + 1;
     }
 
     await this.usuarioRepo.save(usuario);
@@ -168,6 +181,17 @@ export class UsuariosService {
       throw new NotFoundException('Usuario no encontrado.');
     }
     usuario.activo = false;
+    usuario.tokenVersion = (usuario.tokenVersion ?? 1) + 1;
     return this.usuarioRepo.save(usuario);
+  }
+
+  async revocarSesiones(id: string): Promise<{ ok: true; usuario: string }> {
+    const usuario = await this.usuarioRepo.findOne({ where: { id } });
+    if (!usuario) {
+      throw new NotFoundException('Usuario no encontrado.');
+    }
+    usuario.tokenVersion = (usuario.tokenVersion ?? 1) + 1;
+    await this.usuarioRepo.save(usuario);
+    return { ok: true, usuario: usuario.nombre };
   }
 }

@@ -51,6 +51,16 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException('Sesión inválida o usuario desactivado.');
     }
 
+    const versionActual = usuario.tokenVersion ?? 1;
+    if (
+      typeof payload.tokenVersion !== 'number' ||
+      payload.tokenVersion !== versionActual
+    ) {
+      throw new UnauthorizedException(
+        'Tu sesión fue cerrada o expiró. Volvé a iniciar sesión.',
+      );
+    }
+
     return {
       id: usuario.id,
       nombre: usuario.nombre,
