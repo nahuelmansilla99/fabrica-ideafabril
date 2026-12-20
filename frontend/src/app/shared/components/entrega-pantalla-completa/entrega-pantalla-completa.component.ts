@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnDestroy,
+  computed,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   ObjetivoHoyItemDto,
@@ -25,7 +33,7 @@ export interface ResumenBultos {
   styleUrl: './entrega-pantalla-completa.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class EntregaPantallaCompletaComponent {
+export class EntregaPantallaCompletaComponent implements OnDestroy {
   readonly vista = input<VistaPlantaDto | null>(null);
   readonly cargando = input<boolean>(false);
   readonly error = input<string | null>(null);
@@ -43,6 +51,45 @@ export class EntregaPantallaCompletaComponent {
   readonly cargarAvance = output<{ pedido: PedidoResumenDto; item: PedidoItemResumen }>();
   readonly cerrarEstacion = output<void>();
   readonly cerrarMensajeOk = output<void>();
+
+  readonly duracionPresionCierreMs = 2000;
+  readonly presionandoCierre = signal<boolean>(false);
+
+  private cierreHoldTimeout: ReturnType<typeof setTimeout> | null = null;
+
+  ngOnDestroy(): void {
+    this.cancelarPresionCierre();
+  }
+
+  iniciarPresionCierre(evento: PointerEvent): void {
+    if (evento.pointerType === 'mouse' && evento.button !== 0) return;
+    this.comenzarCuentaPresion();
+  }
+
+  iniciarPresionCierreTeclado(evento: Event): void {
+    const keyEvent = evento as KeyboardEvent;
+    if (keyEvent.repeat) return;
+    keyEvent.preventDefault();
+    this.comenzarCuentaPresion();
+  }
+
+  cancelarPresionCierre(): void {
+    if (this.cierreHoldTimeout) {
+      clearTimeout(this.cierreHoldTimeout);
+      this.cierreHoldTimeout = null;
+    }
+    this.presionandoCierre.set(false);
+  }
+
+  private comenzarCuentaPresion(): void {
+    if (this.cierreHoldTimeout) return;
+    this.presionandoCierre.set(true);
+    this.cierreHoldTimeout = setTimeout(() => {
+      this.cierreHoldTimeout = null;
+      this.presionandoCierre.set(false);
+      this.cerrarEstacion.emit();
+    }, this.duracionPresionCierreMs);
+  }
 
   readonly formatNum = formatNumero;
   readonly formatFecha = formatFechaCorta;

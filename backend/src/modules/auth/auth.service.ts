@@ -1,4 +1,5 @@
 import {
+  ForbiddenException,
   Injectable,
   NotFoundException,
   UnauthorizedException,
@@ -30,9 +31,10 @@ import {
   AuditoriaAccesoService,
   FiltrosAuditoria,
 } from './auditoria-acceso.service';
-import { LoginDto, ValidarPinDto } from './dto/auth.dto';
+import { CerrarEstacionDto, LoginDto, ValidarPinDto } from './dto/auth.dto';
 import {
   LoginLockoutService,
+  POLITICA_CIERRE_ESTACION,
   POLITICA_LOGIN,
   POLITICA_PIN,
 } from './login-lockout.service';
@@ -151,12 +153,7 @@ export class AuthService {
       permisos,
     };
 
-    const tieneOficina = permisos.some((p) =>
-      (PERMISOS_OFICINA as string[]).includes(p),
-    );
-    const esSoloEstacion =
-      sesion.rolNombre === ROLES_BASE.ESTACION_PLANTA ||
-      (permisos.includes(PERMISOS.ACCESO_ESTACION_PLANTA) && !tieneOficina);
+    const esSoloEstacion = this.esSoloEstacionPlanta(sesion.rolNombre, permisos);
 
     const diasSesionOficina = obtenerSessionTtlDias(this.configService);
     const diasSesion = esSoloEstacion ? 365 : diasSesionOficina;
@@ -177,6 +174,208 @@ export class AuthService {
     });
 
     return { token, maxAgeMs, usuario: sesion };
+  }
+
+  esSoloEstacionPlanta(rolNombre: string, permisos: string[]): boolean {
+    const tieneOficina = permisos.some((p) =>
+      (PERMISOS_OFICINA as string[]).includes(p),
+    );
+    return (
+      rolNombre === ROLES_BASE.ESTACION_PLANTA ||
+      (permisos.includes(PERMISOS.ACCESO_ESTACION_PLANTA) && !tieneOficina)
+    );
+  }
+
+  private esAdminAutorizadoParaCerrarEstacion(
+    rolNombre: string,
+    permisos: string[],
+  ): boolean {
+    return (
+      rolNombre === ROLES_BASE.SYSADMIN ||
+      rolNombre === ROLES_BASE.ADMIN ||
+      permisos.includes(PERMISOS.ADMINISTRAR_SISTEMA)
+    );
+  }
+
+  async esTokenDeSoloEstacionPlanta(token?: string): Promise<boolean> {
+    if (!token) return false;
+
+    try {
+      const payload = this.jwtService.verify<Partial<SesionTokenPayload>>(
+        token,
+        {
+          audience: JWT_AUDIENCE.SESION,
+        },
+      );
+      if (payload.tipo !== JWT_TOKEN_TIPO.SESION || !payload.sub) {
+        return false;
+      }
+
+      const usuario = await this.usuarioRepo.findOne({
+        where: { id: payload.sub, activo: true },
+        relations: { rol: true },
+      });
+      if (!usuario || !usuario.rol?.activo) {
+        return false;
+      }
+
+      const versionActual = usuario.tokenVersion ?? 1;
+      if (
+        typeof payload.tokenVersion !== 'number' ||
+        payload.tokenVersion !== versionActual
+      ) {
+        return false;
+      }
+
+      return this.esSoloEstacionPlanta(
+        usuario.rol.nombre,
+        usuario.rol.permisos ?? [],
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  async validarCierreEstacion(
+    sesionActual: UsuarioSesion,
+    dto: CerrarEstacionDto,
+    contexto?: ContextoAccesoRequest,
+  ): Promise<{ autorizadaPor: string }> {
+    const usuarioIngresado = dto.usuario?.trim();
+    const modoAdmin = Boolean(usuarioIngresado);
+    const identificador = modoAdmin
+      ? usuarioIngresado!
+      : sesionActual.usuario?.trim() || sesionActual.nombre;
+    const claveBloqueo = modoAdmin
+      ? `cierre-estacion:${usuarioIngresado!.toLowerCase()}`
+      : `cierre-estacion:${(sesionActual.usuario ?? sesionActual.id).toLowerCase()}`;
+
+    try {
+      await this.lockoutService.verificarNoBloqueado(
+        claveBloqueo,
+        POLITICA_CIERRE_ESTACION,
+      );
+    } catch (error) {
+      await this.auditoriaService?.registrar({
+        tipo: 'CIERRE_ESTACION',
+        identificador,
+        usuarioId: modoAdmin ? null : sesionActual.id,
+        exitoso: false,
+        motivo: 'CUENTA_BLOQUEADA',
+        ip: contexto?.ip,
+        userAgent: contexto?.userAgent,
+      });
+      throw error;
+    }
+
+    const qb = this.usuarioRepo
+      .createQueryBuilder('u')
+      .addSelect('u.passwordHash')
+      .innerJoinAndSelect('u.rol', 'rol')
+      .andWhere('u.activo = true')
+      .andWhere('rol.activo = true');
+
+    if (modoAdmin) {
+      qb.andWhere('LOWER(u.usuario) = LOWER(:usuario)', {
+        usuario: usuarioIngresado,
+      });
+    } else {
+      qb.andWhere('u.id = :id', { id: sesionActual.id });
+    }
+
+    const usuario = await qb.getOne();
+
+    if (!usuario || !usuario.passwordHash) {
+      const fallo = await this.lockoutService.registrarFallo(
+        claveBloqueo,
+        identificador,
+        POLITICA_CIERRE_ESTACION,
+      );
+      await this.auditoriaService?.registrar({
+        tipo: 'CIERRE_ESTACION',
+        identificador,
+        usuarioId: modoAdmin ? null : sesionActual.id,
+        exitoso: false,
+        motivo: fallo.bloqueadoHasta
+          ? `CREDENCIALES_INVALIDAS_BLOQUEADO_${fallo.intentosFallidos}`
+          : 'CREDENCIALES_INVALIDAS',
+        ip: contexto?.ip,
+        userAgent: contexto?.userAgent,
+      });
+      throw new UnauthorizedException(
+        modoAdmin
+          ? 'Usuario o contraseña incorrectos.'
+          : 'Contraseña de estación incorrecta.',
+      );
+    }
+
+    const valida = await argon2.verify(usuario.passwordHash, dto.password);
+    if (!valida) {
+      const fallo = await this.lockoutService.registrarFallo(
+        claveBloqueo,
+        identificador,
+        POLITICA_CIERRE_ESTACION,
+      );
+      await this.auditoriaService?.registrar({
+        tipo: 'CIERRE_ESTACION',
+        identificador,
+        usuarioId: usuario.id,
+        exitoso: false,
+        motivo: fallo.bloqueadoHasta
+          ? `CLAVE_INCORRECTA_BLOQUEADO_${fallo.intentosFallidos}`
+          : 'CLAVE_INCORRECTA',
+        ip: contexto?.ip,
+        userAgent: contexto?.userAgent,
+      });
+      throw new UnauthorizedException(
+        modoAdmin
+          ? 'Usuario o contraseña incorrectos.'
+          : 'Contraseña de estación incorrecta.',
+      );
+    }
+
+    if (modoAdmin) {
+      const permisos = usuario.rol.permisos ?? [];
+      const autorizado =
+        usuario.id === sesionActual.id ||
+        this.esAdminAutorizadoParaCerrarEstacion(usuario.rol.nombre, permisos);
+      if (!autorizado) {
+        const fallo = await this.lockoutService.registrarFallo(
+          claveBloqueo,
+          identificador,
+          POLITICA_CIERRE_ESTACION,
+        );
+        await this.auditoriaService?.registrar({
+          tipo: 'CIERRE_ESTACION',
+          identificador,
+          usuarioId: usuario.id,
+          exitoso: false,
+          motivo: fallo.bloqueadoHasta
+            ? `SIN_PERMISO_CIERRE_BLOQUEADO_${fallo.intentosFallidos}`
+            : 'SIN_PERMISO_CIERRE_ESTACION',
+          ip: contexto?.ip,
+          userAgent: contexto?.userAgent,
+        });
+        throw new ForbiddenException(
+          'Esta cuenta no tiene permisos de administrador para cerrar la estación.',
+        );
+      }
+    }
+
+    await this.lockoutService.limpiar(claveBloqueo);
+    await this.auditoriaService?.registrar({
+      tipo: 'CIERRE_ESTACION',
+      identificador,
+      usuarioId: usuario.id,
+      exitoso: true,
+      motivo: modoAdmin
+        ? `ESTACION_CERRADA_POR_${usuario.nombre}`
+        : 'ESTACION_CERRADA',
+      ip: contexto?.ip,
+      userAgent: contexto?.userAgent,
+    });
+
+    return { autorizadaPor: usuario.nombre };
   }
 
   async autorizarEstacionPlanta(

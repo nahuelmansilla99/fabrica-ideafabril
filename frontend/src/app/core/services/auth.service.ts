@@ -90,6 +90,21 @@ export class AuthService {
     this.usuario.set(null);
   }
 
+  async cerrarEstacionPlanta(credenciales: {
+    password: string;
+    usuario?: string;
+  }): Promise<void> {
+    const payload: { password: string; usuario?: string } = {
+      password: credenciales.password,
+    };
+    const usuarioLimpio = credenciales.usuario?.trim();
+    if (usuarioLimpio) {
+      payload.usuario = usuarioLimpio;
+    }
+    await firstValueFrom(this.http.post('/api/auth/estacion-planta/cerrar', payload));
+    this.usuario.set(null);
+  }
+
   async autorizarEstacionPlanta(): Promise<void> {
     await firstValueFrom(this.http.post('/api/auth/estacion-planta/autorizar', {}));
     this.estacionAutorizada.set(true);

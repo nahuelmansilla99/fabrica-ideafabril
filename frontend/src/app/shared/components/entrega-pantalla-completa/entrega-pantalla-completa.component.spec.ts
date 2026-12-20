@@ -317,4 +317,45 @@ describe('EntregaPantallaCompletaComponent', () => {
     expect(barraHoy.style.left).toBe('0%');
     expect(barraHoy.style.width).toBe('7%');
   });
+
+  it('oculta texto de Cerrar estación y exige mantener presionado 2 segundos el candado discreto', () => {
+    jest.useFakeTimers();
+    try {
+      const fixture = TestBed.createComponent(EntregaPantallaCompletaComponent);
+      fixture.componentRef.setInput('vista', vistaMock);
+      fixture.componentRef.setInput('mostrarCerrarEstacion', true);
+      const emitSpy = jest.spyOn(fixture.componentInstance.cerrarEstacion, 'emit');
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.textContent).not.toContain('Cerrar estación');
+
+      const btnCandado = el.querySelector(
+        'button[aria-label*="cerrar estación"]',
+      ) as HTMLButtonElement | null;
+      expect(btnCandado).not.toBeNull();
+
+      // Un toque breve NO debe cerrar ni emitir
+      fixture.componentInstance.iniciarPresionCierre({
+        pointerType: 'mouse',
+        button: 0,
+      } as PointerEvent);
+      jest.advanceTimersByTime(1000);
+      fixture.componentInstance.cancelarPresionCierre();
+      jest.advanceTimersByTime(1500);
+      expect(emitSpy).not.toHaveBeenCalled();
+
+      // Mantener presionado 2 segundos completos SÍ emite cerrarEstacion
+      fixture.componentInstance.iniciarPresionCierre({
+        pointerType: 'touch',
+        button: 0,
+      } as PointerEvent);
+      expect(fixture.componentInstance.presionandoCierre()).toBe(true);
+      jest.advanceTimersByTime(2000);
+      expect(emitSpy).toHaveBeenCalledTimes(1);
+      expect(fixture.componentInstance.presionandoCierre()).toBe(false);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });

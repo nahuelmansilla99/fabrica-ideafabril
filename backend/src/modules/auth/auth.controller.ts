@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  ForbiddenException,
   Get,
   HttpCode,
   HttpStatus,
@@ -29,7 +30,7 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import type { UsuarioSesion } from '../../common/interfaces/usuario-sesion.interface';
 import { AuthService } from './auth.service';
-import { LoginDto, ValidarPinDto } from './dto/auth.dto';
+import { CerrarEstacionDto, LoginDto, ValidarPinDto } from './dto/auth.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -83,9 +84,35 @@ export class AuthController {
 
   @Post('logout')
   @HttpCode(HttpStatus.OK)
-  logout(@Res({ passthrough: true }) res: Response) {
+  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const cookies = req.cookies as Record<string, string> | undefined;
+    const token = cookies?.[COOKIE_AUTH];
+    if (await this.authService.esTokenDeSoloEstacionPlanta(token)) {
+      throw new ForbiddenException(
+        'La estación de planta requiere contraseña para cerrar sesión.',
+      );
+    }
     res.clearCookie(COOKIE_AUTH, this.cookieBaseOptions());
     return { ok: true };
+  }
+
+  @Post('estacion-planta/cerrar')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  async cerrarEstacion(
+    @Body() dto: CerrarEstacionDto,
+    @UsuarioActual() usuario: UsuarioSesion,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const resultado = await this.authService.validarCierreEstacion(
+      usuario,
+      dto,
+      this.extraerContexto(req),
+    );
+    res.clearCookie(COOKIE_AUTH, this.cookieBaseOptions());
+    return { ok: true, autorizadaPor: resultado.autorizadaPor };
   }
 
   @Get('me')

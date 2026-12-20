@@ -9,7 +9,7 @@ export interface EscalonBloqueo {
 }
 
 export interface PoliticaBloqueo {
-  tipo: 'LOGIN' | 'PIN';
+  tipo: 'LOGIN' | 'PIN' | 'CIERRE_ESTACION';
   ventanaMs: number;
   escalones: EscalonBloqueo[];
   mensajeBloqueo: (minutosRestantes: number) => string;
@@ -25,6 +25,18 @@ export const POLITICA_LOGIN: PoliticaBloqueo = {
   ],
   mensajeBloqueo: (min) =>
     `Demasiados intentos fallidos para este usuario. Volvé a intentar en ${min} minuto(s).`,
+};
+
+export const POLITICA_CIERRE_ESTACION: PoliticaBloqueo = {
+  tipo: 'CIERRE_ESTACION',
+  ventanaMs: 4 * 60 * 60_000, // 4 horas
+  escalones: [
+    { desdeIntentos: 5, duracionMs: 5 * 60_000 }, // 5 fallos: 5 min
+    { desdeIntentos: 10, duracionMs: 30 * 60_000 }, // 10 fallos: 30 min
+    { desdeIntentos: 15, duracionMs: 120 * 60_000 }, // 15+ fallos: 2 horas
+  ],
+  mensajeBloqueo: (min) =>
+    `Demasiados intentos fallidos al intentar cerrar la estación. Volvé a intentar en ${min} minuto(s).`,
 };
 
 export const POLITICA_PIN: PoliticaBloqueo = {

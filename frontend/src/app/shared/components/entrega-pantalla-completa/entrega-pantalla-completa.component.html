@@ -25,10 +25,59 @@
       @if (mostrarCerrarEstacion()) {
         <button
           type="button"
-          (click)="cerrarEstacion.emit()"
-          class="px-3 py-1.5 rounded-control bg-white/15 hover:bg-white/25 text-xs font-semibold transition"
+          (pointerdown)="iniciarPresionCierre($event)"
+          (pointerup)="cancelarPresionCierre()"
+          (pointerleave)="cancelarPresionCierre()"
+          (pointercancel)="cancelarPresionCierre()"
+          (keydown.enter)="iniciarPresionCierreTeclado($event)"
+          (keydown.space)="iniciarPresionCierreTeclado($event)"
+          (keyup.enter)="cancelarPresionCierre()"
+          (keyup.space)="cancelarPresionCierre()"
+          (blur)="cancelarPresionCierre()"
+          (contextmenu)="$event.preventDefault()"
+          aria-label="Mantener presionado 2 segundos para cerrar estación"
+          title="Mantener presionado 2 segundos para cerrar estación"
+          class="relative w-9 h-9 rounded-full inline-flex items-center justify-center select-none touch-none transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+          [class]="presionandoCierre() ? 'text-white' : 'text-white/35 hover:text-white/75'"
         >
-          Cerrar estación
+          <svg
+            class="absolute inset-0 w-9 h-9 -rotate-90 pointer-events-none"
+            viewBox="0 0 36 36"
+            aria-hidden="true"
+          >
+            <circle
+              cx="18"
+              cy="18"
+              r="15"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              class="opacity-20"
+            />
+            <circle
+              cx="18"
+              cy="18"
+              r="15"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              class="anillo-progreso-cierre"
+              [class.anillo-progreso-cierre--activo]="presionandoCierre()"
+            />
+          </svg>
+          <svg
+            class="w-4 h-4 pointer-events-none"
+            viewBox="0 0 20 20"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path
+              fill-rule="evenodd"
+              d="M10 2a4 4 0 0 0-4 4v2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-1V6a4 4 0 0 0-4-4Zm2 6V6a2 2 0 1 0-4 0v2h4Z"
+              clip-rule="evenodd"
+            />
+          </svg>
         </button>
       }
     </div>

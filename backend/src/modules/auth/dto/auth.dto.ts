@@ -1,4 +1,11 @@
-import { IsNotEmpty, IsString, IsUUID, Matches, MinLength } from 'class-validator';
+import {
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  MinLength,
+} from 'class-validator';
 
 export class LoginDto {
   @IsString()
@@ -17,4 +24,14 @@ export class ValidarPinDto {
   @IsString()
   @Matches(/^\d{4,6}$/, { message: 'El PIN debe tener entre 4 y 6 dígitos numéricos.' })
   pin!: string;
+}
+
+export class CerrarEstacionDto {
+  @IsOptional()
+  @IsString()
+  usuario?: string;
+
+  @IsString()
+  @IsNotEmpty({ message: 'Ingresá la contraseña para cerrar la estación.' })
+  password!: string;
 }

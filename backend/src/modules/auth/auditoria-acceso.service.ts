@@ -7,7 +7,8 @@ export type TipoEventoAuditoria =
   | 'LOGIN'
   | 'PIN'
   | 'DESBLOQUEO'
-  | 'REVOCAR_SESIONES';
+  | 'REVOCAR_SESIONES'
+  | 'CIERRE_ESTACION';
 
 export interface RegistrarAuditoriaInput {
   tipo: TipoEventoAuditoria;

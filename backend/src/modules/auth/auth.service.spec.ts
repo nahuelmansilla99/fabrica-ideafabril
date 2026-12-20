@@ -39,6 +39,7 @@ jest.mock('@nestjs/jwt', () => {
 
 import {
   ExecutionContext,
+  ForbiddenException,
   HttpException,
   HttpStatus,
   UnauthorizedException,
@@ -446,5 +447,205 @@ describe('Seguridad de Autenticación (JWT, Estación de Planta y Lockout)', () 
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
+  });
+
+  it('valida cierre de estación con contraseña de la propia terminal y audita el evento', async () => {
+    const passwordHash = await argon2.hash('ClaveEstacion2026!');
+    const sesionEstacion = {
+      id: '99999999-9999-4999-8999-999999999999',
+      nombre: 'Terminal Planta 1',
+      usuario: 'planta',
+      rolId: 'aaaaaaaa-1111-4111-8111-111111111111',
+      rolNombre: ROLES_BASE.ESTACION_PLANTA,
+      permisos: [PERMISOS.ACCESO_ESTACION_PLANTA],
+    };
+
+    usuarioRepo.createQueryBuilder.mockReturnValue(
+      crearQbUsuario({
+        ...sesionEstacion,
+        passwordHash,
+        activo: true,
+        rol: {
+          nombre: ROLES_BASE.ESTACION_PLANTA,
+          permisos: [PERMISOS.ACCESO_ESTACION_PLANTA],
+          activo: true,
+        },
+      }),
+    );
+
+    await expect(
+      authService.validarCierreEstacion(sesionEstacion, {
+        password: 'incorrecta',
+      }),
+    ).rejects.toThrow(UnauthorizedException);
+
+    const res = await authService.validarCierreEstacion(
+      sesionEstacion,
+      { password: 'ClaveEstacion2026!' },
+      { ip: '10.0.0.5', userAgent: 'PlantaKiosk' },
+    );
+
+    expect(res).toEqual({ autorizadaPor: 'Terminal Planta 1' });
+    expect(auditoriaService.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tipo: 'CIERRE_ESTACION',
+        identificador: 'planta',
+        usuarioId: sesionEstacion.id,
+        exitoso: true,
+        motivo: 'ESTACION_CERRADA',
+      }),
+    );
+  });
+
+  it('permite cerrar estación con credenciales de ADMIN/SYSADMIN y rechaza cuentas sin permisos', async () => {
+    const passwordAdmin = await argon2.hash('ClaveAdmin2026!');
+    const passwordOperario = await argon2.hash('ClaveOperario2026!');
+    const sesionEstacion = {
+      id: '99999999-9999-4999-8999-999999999999',
+      nombre: 'Terminal Planta 1',
+      usuario: 'planta',
+      rolId: 'aaaaaaaa-1111-4111-8111-111111111111',
+      rolNombre: ROLES_BASE.ESTACION_PLANTA,
+      permisos: [PERMISOS.ACCESO_ESTACION_PLANTA],
+    };
+
+    // Cuenta sin permisos de administrador -> 403 Forbidden
+    usuarioRepo.createQueryBuilder.mockReturnValue(
+      crearQbUsuario({
+        id: '12121212-1212-4121-8121-121212121212',
+        nombre: 'Juan Operario',
+        usuario: 'juan',
+        passwordHash: passwordOperario,
+        activo: true,
+        rol: {
+          nombre: ROLES_BASE.PRODUCCION,
+          permisos: [PERMISOS.CARGAR_AVANCES_PLANTA],
+          activo: true,
+        },
+      }),
+    );
+
+    await expect(
+      authService.validarCierreEstacion(sesionEstacion, {
+        usuario: 'juan',
+        password: 'ClaveOperario2026!',
+      }),
+    ).rejects.toThrow(ForbiddenException);
+
+    // Cuenta ADMIN -> autorizada
+    usuarioRepo.createQueryBuilder.mockReturnValue(
+      crearQbUsuario({
+        id: '13131313-1313-4131-8131-131313131313',
+        nombre: 'María Encargada',
+        usuario: 'maria',
+        passwordHash: passwordAdmin,
+        activo: true,
+        rol: {
+          nombre: ROLES_BASE.ADMIN,
+          permisos: [PERMISOS.VER_TABLERO],
+          activo: true,
+        },
+      }),
+    );
+
+    const res = await authService.validarCierreEstacion(sesionEstacion, {
+      usuario: 'maria',
+      password: 'ClaveAdmin2026!',
+    });
+
+    expect(res).toEqual({ autorizadaPor: 'María Encargada' });
+    expect(auditoriaService.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tipo: 'CIERRE_ESTACION',
+        identificador: 'maria',
+        exitoso: true,
+        motivo: 'ESTACION_CERRADA_POR_María Encargada',
+      }),
+    );
+  });
+
+  it('bloquea cierre de estación tras 5 fallos e identifica correctamente tokens de solo estación', async () => {
+    const passwordHash = await argon2.hash('ClaveEstacion2026!');
+    const sesionEstacion = {
+      id: '99999999-9999-4999-8999-999999999999',
+      nombre: 'Terminal Planta 1',
+      usuario: 'planta',
+      rolId: 'aaaaaaaa-1111-4111-8111-111111111111',
+      rolNombre: ROLES_BASE.ESTACION_PLANTA,
+      permisos: [PERMISOS.ACCESO_ESTACION_PLANTA],
+    };
+
+    usuarioRepo.createQueryBuilder.mockReturnValue(
+      crearQbUsuario({
+        ...sesionEstacion,
+        passwordHash,
+        activo: true,
+        rol: {
+          nombre: ROLES_BASE.ESTACION_PLANTA,
+          permisos: [PERMISOS.ACCESO_ESTACION_PLANTA],
+          activo: true,
+        },
+      }),
+    );
+
+    for (let i = 0; i < 5; i++) {
+      await expect(
+        authService.validarCierreEstacion(sesionEstacion, {
+          password: 'clave-invalida',
+        }),
+      ).rejects.toThrow(UnauthorizedException);
+    }
+
+    try {
+      await authService.validarCierreEstacion(sesionEstacion, {
+        password: 'ClaveEstacion2026!',
+      });
+      fail('Debería haber bloqueado el cierre tras 5 intentos fallidos');
+    } catch (error) {
+      expect(error).toBeInstanceOf(HttpException);
+      expect((error as HttpException).getStatus()).toBe(
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    // Verifica esTokenDeSoloEstacionPlanta para distinguir estación vs oficina
+    const tokenEstacion = await jwtService.signAsync(
+      {
+        sub: sesionEstacion.id,
+        rolNombre: ROLES_BASE.ESTACION_PLANTA,
+        permisos: [PERMISOS.ACCESO_ESTACION_PLANTA],
+        tokenVersion: 1,
+        tipo: JWT_TOKEN_TIPO.SESION,
+      },
+      { expiresIn: '1d', audience: JWT_AUDIENCE.SESION },
+    );
+
+    usuarioRepo.findOne.mockResolvedValue({
+      id: sesionEstacion.id,
+      activo: true,
+      tokenVersion: 1,
+      rol: {
+        nombre: ROLES_BASE.ESTACION_PLANTA,
+        permisos: [PERMISOS.ACCESO_ESTACION_PLANTA],
+        activo: true,
+      },
+    });
+    expect(await authService.esTokenDeSoloEstacionPlanta(tokenEstacion)).toBe(
+      true,
+    );
+
+    usuarioRepo.findOne.mockResolvedValue({
+      id: sesionEstacion.id,
+      activo: true,
+      tokenVersion: 1,
+      rol: {
+        nombre: ROLES_BASE.ADMIN,
+        permisos: [PERMISOS.VER_TABLERO],
+        activo: true,
+      },
+    });
+    expect(await authService.esTokenDeSoloEstacionPlanta(tokenEstacion)).toBe(
+      false,
+    );
   });
 });

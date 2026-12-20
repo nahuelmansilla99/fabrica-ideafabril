@@ -9,7 +9,7 @@
   [hora]="reloj.horaCorta()"
   [fecha]="reloj.fecha()"
   (cargarAvance)="abrirModalCarga($event)"
-  (cerrarEstacion)="cerrarSesionEstacion()"
+  (cerrarEstacion)="abrirModalCerrarEstacion()"
   (cerrarMensajeOk)="mensajeOk.set(null)"
 />
 
@@ -20,4 +20,11 @@
   [operarios]="operarios()"
   (cerrar)="cerrarModal()"
   (registrado)="alRegistrarAvance($event)"
+/>
+
+<app-cerrar-estacion-modal
+  [abierto]="modalCerrarEstacionAbierto()"
+  [nombreEstacion]="auth.usuario()?.nombre ?? null"
+  (cerrar)="cerrarModalCerrarEstacion()"
+  (cerrada)="alCerrarEstacion()"
 />

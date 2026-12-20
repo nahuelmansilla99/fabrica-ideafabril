@@ -14,3 +14,16 @@
     transform: translate(-50%, 0);
   }
 }
+
+.anillo-progreso-cierre {
+  stroke-dasharray: 94.25;
+  stroke-dashoffset: 94.25;
+  opacity: 0;
+  transition: stroke-dashoffset 120ms ease-out, opacity 120ms ease-out;
+}
+
+.anillo-progreso-cierre--activo {
+  stroke-dashoffset: 0;
+  opacity: 1;
+  transition: stroke-dashoffset 2000ms linear, opacity 80ms ease-in;
+}

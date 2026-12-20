@@ -21,11 +21,16 @@ import { SseService } from '../../../../core/services/sse.service';
 import { EntregaPantallaCompletaComponent } from '../../../../shared/components/entrega-pantalla-completa/entrega-pantalla-completa.component';
 import { formatNumero } from '../../../../shared/utils/formato.util';
 import { CargaAvanceModalComponent } from '../../components/carga-avance-modal/carga-avance-modal.component';
+import { CerrarEstacionModalComponent } from '../../components/cerrar-estacion-modal/cerrar-estacion-modal.component';
 
 @Component({
   selector: 'app-planta',
   standalone: true,
-  imports: [EntregaPantallaCompletaComponent, CargaAvanceModalComponent],
+  imports: [
+    EntregaPantallaCompletaComponent,
+    CargaAvanceModalComponent,
+    CerrarEstacionModalComponent,
+  ],
   templateUrl: './planta.component.html',
   styleUrl: './planta.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -43,6 +48,7 @@ export class PlantaComponent implements OnInit, OnDestroy {
   readonly mensajeOk = signal<string | null>(null);
 
   readonly modalAbierto = signal(false);
+  readonly modalCerrarEstacionAbierto = signal(false);
   readonly pedidoSeleccionado = signal<PedidoResumenDto | null>(null);
   readonly itemSeleccionado = signal<PedidoItemResumen | null>(null);
 
@@ -93,8 +99,16 @@ export class PlantaComponent implements OnInit, OnDestroy {
     this.modalAbierto.set(false);
   }
 
-  async cerrarSesionEstacion(): Promise<void> {
-    await this.auth.logout();
+  abrirModalCerrarEstacion(): void {
+    this.modalCerrarEstacionAbierto.set(true);
+  }
+
+  cerrarModalCerrarEstacion(): void {
+    this.modalCerrarEstacionAbierto.set(false);
+  }
+
+  async alCerrarEstacion(): Promise<void> {
+    this.modalCerrarEstacionAbierto.set(false);
     await this.router.navigateByUrl('/login');
   }
 

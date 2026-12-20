@@ -113,6 +113,8 @@ export class AuditoriaTabComponent implements OnInit {
         return 'Desbloqueo manual';
       case 'REVOCAR_SESIONES':
         return 'Cierre de sesiones';
+      case 'CIERRE_ESTACION':
+        return 'Cierre de estación';
       default:
         return tipo;
     }
@@ -141,6 +143,16 @@ export class AuditoriaTabComponent implements OnInit {
     }
     if (motivo.startsWith('REVOCADO_POR_')) {
       return `Sesiones cerradas por ${motivo.replace('REVOCADO_POR_', '')}`;
+    }
+    if (motivo === 'ESTACION_CERRADA') return 'Estación cerrada con clave de terminal';
+    if (motivo.startsWith('ESTACION_CERRADA_POR_')) {
+      return `Estación cerrada por ${motivo.replace('ESTACION_CERRADA_POR_', '')}`;
+    }
+    if (motivo === 'SIN_PERMISO_CIERRE_ESTACION') {
+      return 'Cuenta sin permiso de administrador para cerrar estación';
+    }
+    if (motivo.startsWith('SIN_PERMISO_CIERRE_BLOQUEADO_')) {
+      return `Sin permiso para cerrar estación (bloqueo activado · ${motivo.split('_').pop()} fallos)`;
     }
     return motivo || '—';
   }

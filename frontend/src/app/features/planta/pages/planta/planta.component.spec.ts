@@ -32,9 +32,18 @@ describe('PlantaComponent', () => {
         {
           provide: AuthService,
           useValue: {
+            usuario: signal({
+              id: 'est-1',
+              nombre: 'Terminal Planta',
+              usuario: 'planta',
+              rolId: 'rol-1',
+              rolNombre: 'ESTACION_PLANTA',
+              permisos: ['ACCESO_ESTACION_PLANTA'],
+            }),
             esAdminOSysadmin: signal(false),
             esEstacionPlanta: signal(true),
             logout: jest.fn(),
+            cerrarEstacionPlanta: jest.fn().mockResolvedValue(undefined),
           },
         },
         {
@@ -52,5 +61,19 @@ describe('PlantaComponent', () => {
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('No hay pedidos abiertos');
+  });
+
+  it('abre el modal protegido al solicitar cierre de estación sin ejecutar logout directo', async () => {
+    const fixture = TestBed.createComponent(PlantaComponent);
+    const auth = TestBed.inject(AuthService);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.modalCerrarEstacionAbierto()).toBe(false);
+    fixture.componentInstance.abrirModalCerrarEstacion();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.modalCerrarEstacionAbierto()).toBe(true);
+    expect(auth.logout).not.toHaveBeenCalled();
   });
 });
