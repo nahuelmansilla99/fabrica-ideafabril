@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -8,9 +9,13 @@ import { InjectRepository } from '@nestjs/typeorm';
 import * as argon2 from 'argon2';
 import { Repository } from 'typeorm';
 import {
+  esRolPrivilegiadoSistema,
+  puedeGestionarUsuarioDeRol,
   rolRequiereLogin,
   rolRequierePin,
+  tieneAccesoSistemaCompleto,
 } from '../../common/constants/permisos.constants';
+import type { UsuarioSesion } from '../../common/interfaces/usuario-sesion.interface';
 import { Rol, Usuario } from '../../database/entities';
 import { AuditoriaAccesoService } from '../auth/auditoria-acceso.service';
 import { ActualizarUsuarioDto, CrearUsuarioDto } from './dto/usuario.dto';
@@ -25,12 +30,23 @@ export class UsuariosService {
     private readonly auditoriaService?: AuditoriaAccesoService,
   ) {}
 
-  listar(incluirInactivos = false): Promise<Usuario[]> {
-    return this.usuarioRepo.find({
+  async listar(
+    incluirInactivos = false,
+    solicitante?: Pick<UsuarioSesion, 'permisos'>,
+  ): Promise<Usuario[]> {
+    const usuarios = await this.usuarioRepo.find({
       where: incluirInactivos ? {} : { activo: true },
       relations: { rol: true },
       order: { nombre: 'ASC' },
     });
+
+    if (solicitante && !tieneAccesoSistemaCompleto(solicitante.permisos ?? [])) {
+      return usuarios.filter(
+        (u) => !esRolPrivilegiadoSistema(u.rol?.permisos ?? []),
+      );
+    }
+
+    return usuarios;
   }
 
   async listarParaPlanta(): Promise<Array<{ id: string; nombre: string; rolNombre: string }>> {
@@ -52,10 +68,22 @@ export class UsuariosService {
       }));
   }
 
-  async crear(dto: CrearUsuarioDto): Promise<Usuario> {
+  async crear(
+    dto: CrearUsuarioDto,
+    solicitante?: Pick<UsuarioSesion, 'permisos'>,
+  ): Promise<Usuario> {
     const rol = await this.rolRepo.findOne({ where: { id: dto.rolId, activo: true } });
     if (!rol) {
       throw new BadRequestException('El rol seleccionado no existe o está inactivo.');
+    }
+
+    if (
+      solicitante &&
+      !puedeGestionarUsuarioDeRol(solicitante.permisos ?? [], rol.permisos ?? [])
+    ) {
+      throw new ForbiddenException(
+        'No tenés permisos para crear usuarios con un rol de sistemas.',
+      );
     }
 
     const permisosRol = rol.permisos ?? [];
@@ -101,13 +129,31 @@ export class UsuariosService {
     });
   }
 
-  async actualizar(id: string, dto: ActualizarUsuarioDto, solicitanteId: string): Promise<Usuario> {
+  async actualizar(
+    id: string,
+    dto: ActualizarUsuarioDto,
+    solicitante: string | Pick<UsuarioSesion, 'id' | 'permisos'>,
+  ): Promise<Usuario> {
+    const solicitanteId =
+      typeof solicitante === 'string' ? solicitante : solicitante.id;
+    const solicitantePermisos =
+      typeof solicitante === 'string' ? null : (solicitante.permisos ?? []);
+
     const usuario = await this.usuarioRepo.findOne({
       where: { id },
       relations: { rol: true },
     });
     if (!usuario) {
       throw new NotFoundException('Usuario no encontrado.');
+    }
+
+    if (
+      solicitantePermisos &&
+      !puedeGestionarUsuarioDeRol(solicitantePermisos, usuario.rol?.permisos ?? [])
+    ) {
+      throw new ForbiddenException(
+        'No tenés permisos para modificar a un usuario con rol de sistemas.',
+      );
     }
 
     if (dto.activo === false && usuario.id === solicitanteId) {
@@ -139,6 +185,14 @@ export class UsuariosService {
       const rol = await this.rolRepo.findOne({ where: { id: dto.rolId, activo: true } });
       if (!rol) {
         throw new BadRequestException('El rol seleccionado no existe o está inactivo.');
+      }
+      if (
+        solicitantePermisos &&
+        !puedeGestionarUsuarioDeRol(solicitantePermisos, rol.permisos ?? [])
+      ) {
+        throw new ForbiddenException(
+          'No tenés permisos para asignar un rol de sistemas.',
+        );
       }
       if (rol.id !== usuario.rolId) {
         revocarSesionesActivas = true;
@@ -174,13 +228,29 @@ export class UsuariosService {
     });
   }
 
-  async desactivar(id: string, solicitanteId: string): Promise<Usuario> {
+  async desactivar(
+    id: string,
+    solicitante: string | Pick<UsuarioSesion, 'id' | 'permisos'>,
+  ): Promise<Usuario> {
+    const solicitanteId =
+      typeof solicitante === 'string' ? solicitante : solicitante.id;
+    const solicitantePermisos =
+      typeof solicitante === 'string' ? null : (solicitante.permisos ?? []);
+
     if (id === solicitanteId) {
       throw new BadRequestException('No podés desactivar tu propio usuario.');
     }
     const usuario = await this.usuarioRepo.findOne({ where: { id }, relations: { rol: true } });
     if (!usuario) {
       throw new NotFoundException('Usuario no encontrado.');
+    }
+    if (
+      solicitantePermisos &&
+      !puedeGestionarUsuarioDeRol(solicitantePermisos, usuario.rol?.permisos ?? [])
+    ) {
+      throw new ForbiddenException(
+        'No tenés permisos para desactivar a un usuario con rol de sistemas.',
+      );
     }
     usuario.activo = false;
     usuario.tokenVersion = (usuario.tokenVersion ?? 1) + 1;
@@ -190,10 +260,22 @@ export class UsuariosService {
   async revocarSesiones(
     id: string,
     contexto?: { solicitanteNombre?: string; ip?: string | null; userAgent?: string | null },
+    solicitante?: Pick<UsuarioSesion, 'permisos'>,
   ): Promise<{ ok: true; usuario: string }> {
-    const usuario = await this.usuarioRepo.findOne({ where: { id } });
+    const usuario = await this.usuarioRepo.findOne({
+      where: { id },
+      relations: { rol: true },
+    });
     if (!usuario) {
       throw new NotFoundException('Usuario no encontrado.');
+    }
+    if (
+      solicitante &&
+      !puedeGestionarUsuarioDeRol(solicitante.permisos ?? [], usuario.rol?.permisos ?? [])
+    ) {
+      throw new ForbiddenException(
+        'No tenés permisos para cerrar las sesiones de un usuario con rol de sistemas.',
+      );
     }
     usuario.tokenVersion = (usuario.tokenVersion ?? 1) + 1;
     await this.usuarioRepo.save(usuario);

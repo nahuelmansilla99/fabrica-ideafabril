@@ -46,7 +46,7 @@ export class AvancesController {
 
   @Patch(':id/reactivar')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Permisos(PERMISOS.ADMINISTRAR_SISTEMA)
+  @Permisos(PERMISOS.REACTIVAR_REGISTROS)
   reactivar(@Param('id', ParseUUIDPipe) id: string) {
     return this.avancesService.reactivar(id);
   }

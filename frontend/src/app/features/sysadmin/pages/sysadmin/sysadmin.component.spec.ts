@@ -52,5 +52,36 @@ describe('SysadminComponent', () => {
     expect(api.listarRoles).toHaveBeenCalledWith(true);
     expect(api.listarEstados).toHaveBeenCalledWith(true);
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Mostrar inactivos');
+    expect(fixture.componentInstance.tabsDisponibles().map((t) => t.id)).toEqual([
+      'usuarios',
+      'roles',
+      'estados',
+      'estacion',
+      'auditoria',
+    ]);
+  });
+
+  it('muestra solo las pestañas habilitadas por permisos y oculta Estados y PC de Planta y TV para un ADMIN', async () => {
+    const auth = TestBed.inject(AuthService) as unknown as {
+      esSysadmin: ReturnType<typeof signal<boolean>>;
+      tienePermiso: (p: string) => boolean;
+    };
+    auth.esSysadmin.set(false);
+    auth.tienePermiso = (p: string) =>
+      ['GESTIONAR_USUARIOS', 'GESTIONAR_ROLES', 'VER_AUDITORIA'].includes(p);
+
+    const fixture = TestBed.createComponent(SysadminComponent);
+    await fixture.componentInstance.ngOnInit();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.tabsDisponibles().map((t) => t.id)).toEqual([
+      'usuarios',
+      'roles',
+      'auditoria',
+    ]);
+    const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(texto).toContain('Panel de Administración');
+    expect(texto).not.toContain('Estados de pedidos');
+    expect(texto).not.toContain('PC de Planta y TV');
   });
 });

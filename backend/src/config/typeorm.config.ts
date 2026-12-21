@@ -21,6 +21,7 @@ import { OrdenPlantaPedidos1734300000000 } from '../database/migrations/17343000
 import { EstacionesPlantaRevocables1734400000000 } from '../database/migrations/1734400000000-EstacionesPlantaRevocables';
 import { TokenVersionUsuarios1734500000000 } from '../database/migrations/1734500000000-TokenVersionUsuarios';
 import { AuditoriaYBloqueosAcceso1734600000000 } from '../database/migrations/1734600000000-AuditoriaYBloqueosAcceso';
+import { PermisosGranularesAdministracion1734700000000 } from '../database/migrations/1734700000000-PermisosGranularesAdministracion';
 
 export const ENTIDADES = [
   Rol,
@@ -45,6 +46,7 @@ export const MIGRACIONES = [
   EstacionesPlantaRevocables1734400000000,
   TokenVersionUsuarios1734500000000,
   AuditoriaYBloqueosAcceso1734600000000,
+  PermisosGranularesAdministracion1734700000000,
 ];
 
 export function buildTypeOrmOptions(): DataSourceOptions {

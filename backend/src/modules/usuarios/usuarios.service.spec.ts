@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { Repository } from 'typeorm';
 import { ROLES_BASE } from '../../common/constants/dominio.constants';
 import { PERMISOS_POR_ROL_BASE } from '../../common/constants/permisos.constants';
@@ -12,6 +12,7 @@ describe('UsuariosService (validación dinámica por permisos del rol)', () => {
     createQueryBuilder: jest.Mock;
     create: jest.Mock;
     save: jest.Mock;
+    find: jest.Mock;
     findOne: jest.Mock;
     findOneOrFail: jest.Mock;
   };
@@ -29,6 +30,7 @@ describe('UsuariosService (validación dinámica por permisos del rol)', () => {
     usuarioRepo = {
       createQueryBuilder: jest.fn().mockReturnValue(qbMock),
       create: jest.fn((x: unknown) => x),
+      find: jest.fn().mockResolvedValue([]),
       findOne: jest.fn(),
       save: jest.fn(async (x: Record<string, unknown>) => ({
         ...x,
@@ -117,5 +119,83 @@ describe('UsuariosService (validación dinámica por permisos del rol)', () => {
     const res = await service.revocarSesiones(usuarioExistente.id);
     expect(res).toEqual({ ok: true, usuario: 'Admin' });
     expect(usuarioExistente.tokenVersion).toBe(3);
+  });
+
+  it('permite que un ADMIN cree/edite otro ADMIN pero oculta y protege a usuarios con rol de Sistemas', async () => {
+    const solicitanteAdmin = {
+      id: '99999999-9999-4999-8999-999999999999',
+      permisos: [...PERMISOS_POR_ROL_BASE.ADMIN],
+    };
+    const solicitanteSysadmin = {
+      id: '88888888-8888-4888-8888-888888888888',
+      permisos: [...PERMISOS_POR_ROL_BASE.SYSADMIN],
+    };
+
+    const usuarioSysadmin = {
+      id: '10101010-1010-4010-8010-101010101010',
+      nombre: 'Sysadmin',
+      usuario: 'sysadmin',
+      rolId: 'aaaa1111-1111-4111-8111-111111111111',
+      activo: true,
+      rol: {
+        id: 'aaaa1111-1111-4111-8111-111111111111',
+        nombre: ROLES_BASE.SYSADMIN,
+        permisos: [...PERMISOS_POR_ROL_BASE.SYSADMIN],
+      },
+    };
+    const otroAdmin = {
+      id: '20202020-2020-4020-8020-202020202020',
+      nombre: 'Otro Admin',
+      usuario: 'admin2',
+      rolId: 'bbbb2222-2222-4222-8222-222222222222',
+      activo: true,
+      tokenVersion: 1,
+      rol: {
+        id: 'bbbb2222-2222-4222-8222-222222222222',
+        nombre: ROLES_BASE.ADMIN,
+        permisos: [...PERMISOS_POR_ROL_BASE.ADMIN],
+      },
+    };
+
+    // Listar: ADMIN no ve SYSADMIN; SYSADMIN ve a todos
+    usuarioRepo.find.mockResolvedValue([usuarioSysadmin, otroAdmin]);
+    const listaAdmin = await service.listar(true, solicitanteAdmin);
+    expect(listaAdmin.map((u) => u.id)).toEqual([otroAdmin.id]);
+    const listaSys = await service.listar(true, solicitanteSysadmin);
+    expect(listaSys.map((u) => u.id)).toEqual([usuarioSysadmin.id, otroAdmin.id]);
+
+    // ADMIN puede editar a otro ADMIN
+    usuarioRepo.findOne.mockResolvedValue(otroAdmin);
+    usuarioRepo.findOneOrFail.mockResolvedValue(otroAdmin);
+    await expect(
+      service.actualizar(otroAdmin.id, { nombre: 'Admin Editado' }, solicitanteAdmin),
+    ).resolves.toBeDefined();
+
+    // ADMIN no puede crear usuario con rol SYSADMIN
+    rolRepo.findOne.mockResolvedValue({ ...usuarioSysadmin.rol, activo: true });
+    await expect(
+      service.crear(
+        {
+          nombre: 'Nuevo Sys',
+          usuario: 'nuevosys',
+          password: 'PasswordMuySegura2026!',
+          pin: '1234',
+          rolId: usuarioSysadmin.rolId,
+        },
+        solicitanteAdmin,
+      ),
+    ).rejects.toThrow(ForbiddenException);
+
+    // ADMIN no puede editar, desactivar ni revocar sesiones de SYSADMIN
+    usuarioRepo.findOne.mockResolvedValue(usuarioSysadmin);
+    await expect(
+      service.actualizar(usuarioSysadmin.id, { nombre: 'Hack' }, solicitanteAdmin),
+    ).rejects.toThrow(ForbiddenException);
+    await expect(
+      service.desactivar(usuarioSysadmin.id, solicitanteAdmin),
+    ).rejects.toThrow(ForbiddenException);
+    await expect(
+      service.revocarSesiones(usuarioSysadmin.id, undefined, solicitanteAdmin),
+    ).rejects.toThrow(ForbiddenException);
   });
 });

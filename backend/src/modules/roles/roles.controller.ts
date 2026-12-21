@@ -12,8 +12,10 @@ import {
 } from '@nestjs/common';
 import { PERMISOS } from '../../common/constants/permisos.constants';
 import { Permisos } from '../../common/decorators/permisos.decorator';
+import { UsuarioActual } from '../../common/decorators/usuario-actual.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
+import type { UsuarioSesion } from '../../common/interfaces/usuario-sesion.interface';
 import { ActualizarRolDto, CrearRolDto } from './dto/rol.dto';
 import { RolesService } from './roles.service';
 
@@ -23,32 +25,45 @@ export class RolesController {
   constructor(private readonly rolesService: RolesService) {}
 
   @Get('permisos-disponibles')
-  @Permisos(PERMISOS.ADMINISTRAR_SISTEMA)
-  obtenerCatalogoPermisos() {
-    return this.rolesService.obtenerCatalogoPermisos();
+  @Permisos(PERMISOS.GESTIONAR_ROLES)
+  obtenerCatalogoPermisos(@UsuarioActual() solicitante: UsuarioSesion) {
+    return this.rolesService.obtenerCatalogoPermisos(solicitante);
   }
 
   @Get()
-  @Permisos(PERMISOS.ADMINISTRAR_SISTEMA, PERMISOS.VER_TABLERO)
-  listar(@Query('incluirInactivos') incluirInactivos?: string) {
-    return this.rolesService.listar(incluirInactivos === 'true');
+  @Permisos(PERMISOS.GESTIONAR_ROLES, PERMISOS.GESTIONAR_USUARIOS, PERMISOS.VER_TABLERO)
+  listar(
+    @UsuarioActual() solicitante: UsuarioSesion,
+    @Query('incluirInactivos') incluirInactivos?: string,
+  ) {
+    return this.rolesService.listar(incluirInactivos === 'true', solicitante);
   }
 
   @Post()
-  @Permisos(PERMISOS.ADMINISTRAR_SISTEMA)
-  crear(@Body() dto: CrearRolDto) {
-    return this.rolesService.crear(dto);
+  @Permisos(PERMISOS.GESTIONAR_ROLES)
+  crear(
+    @Body() dto: CrearRolDto,
+    @UsuarioActual() solicitante: UsuarioSesion,
+  ) {
+    return this.rolesService.crear(dto, solicitante);
   }
 
   @Patch(':id')
-  @Permisos(PERMISOS.ADMINISTRAR_SISTEMA)
-  actualizar(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ActualizarRolDto) {
-    return this.rolesService.actualizar(id, dto);
+  @Permisos(PERMISOS.GESTIONAR_ROLES)
+  actualizar(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ActualizarRolDto,
+    @UsuarioActual() solicitante: UsuarioSesion,
+  ) {
+    return this.rolesService.actualizar(id, dto, solicitante);
   }
 
   @Delete(':id')
-  @Permisos(PERMISOS.ADMINISTRAR_SISTEMA)
-  desactivar(@Param('id', ParseUUIDPipe) id: string) {
-    return this.rolesService.desactivar(id);
+  @Permisos(PERMISOS.GESTIONAR_ROLES)
+  desactivar(
+    @Param('id', ParseUUIDPipe) id: string,
+    @UsuarioActual() solicitante: UsuarioSesion,
+  ) {
+    return this.rolesService.desactivar(id, solicitante);
   }
 }

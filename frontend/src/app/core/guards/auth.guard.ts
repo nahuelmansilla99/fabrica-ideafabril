@@ -25,7 +25,7 @@ export const sysadminGuard: CanActivateFn = async () => {
   if (!auth.inicializado()) {
     await auth.cargarSesion();
   }
-  if (auth.esSysadmin()) {
+  if (auth.puedeVerPanelAdministracion()) {
     return true;
   }
   if (auth.esEstacionPlanta()) {

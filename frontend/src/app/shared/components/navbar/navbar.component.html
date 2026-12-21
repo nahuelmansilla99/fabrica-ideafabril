@@ -42,13 +42,13 @@
         >
           Modo Planta
         </a>
-        @if (auth.esSysadmin()) {
+        @if (mostrarPanelAdministracion()) {
           <a
             routerLink="/sysadmin"
             routerLinkActive="bg-white/20 text-white"
             class="px-3.5 py-2 rounded-control text-sm font-semibold text-white/90 hover:bg-white/15 transition"
           >
-            Sysadmin
+            {{ auth.esSysadmin() ? 'Sysadmin' : 'Administración' }}
           </a>
         }
       </nav>

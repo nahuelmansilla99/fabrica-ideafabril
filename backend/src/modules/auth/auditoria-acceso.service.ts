@@ -26,6 +26,8 @@ export interface FiltrosAuditoria {
   resultado?: 'exitosos' | 'fallidos';
   tipo?: string;
   busqueda?: string;
+  excluirUsuarioIds?: string[];
+  excluirIdentificadoresLower?: string[];
 }
 
 @Injectable()
@@ -51,12 +53,33 @@ export class AuditoriaAccesoService {
 
   async consultar(filtros: FiltrosAuditoria = {}) {
     const limite = Math.min(Math.max(filtros.limite ?? 80, 1), 200);
-    const qb = this.auditoriaRepo
-      .createQueryBuilder('a')
-      .leftJoinAndSelect('a.usuario', 'u')
-      .where('a.activo = true')
-      .orderBy('a.creadoEn', 'DESC')
-      .take(limite);
+    const excluirUsuarioIds = filtros.excluirUsuarioIds ?? [];
+    const excluirIdentificadoresLower = filtros.excluirIdentificadoresLower ?? [];
+
+    const aplicarExclusiones = <T extends { andWhere: (sql: string, params?: Record<string, unknown>) => T }>(
+      query: T,
+    ): T => {
+      if (excluirUsuarioIds.length > 0) {
+        query.andWhere('(a.usuarioId IS NULL OR a.usuarioId NOT IN (:...excluirUsuarioIds))', {
+          excluirUsuarioIds,
+        });
+      }
+      if (excluirIdentificadoresLower.length > 0) {
+        query.andWhere('LOWER(a.identificador) NOT IN (:...excluirIdentificadoresLower)', {
+          excluirIdentificadoresLower,
+        });
+      }
+      return query;
+    };
+
+    const qb = aplicarExclusiones(
+      this.auditoriaRepo
+        .createQueryBuilder('a')
+        .leftJoinAndSelect('a.usuario', 'u')
+        .where('a.activo = true')
+        .orderBy('a.creadoEn', 'DESC')
+        .take(limite),
+    );
 
     if (filtros.resultado === 'exitosos') {
       qb.andWhere('a.exitoso = true');
@@ -80,18 +103,20 @@ export class AuditoriaAccesoService {
 
     const [eventos, ultimas24hExitosos, ultimas24hFallidos] = await Promise.all([
       qb.getMany(),
-      this.auditoriaRepo
-        .createQueryBuilder('a')
-        .where('a.activo = true')
-        .andWhere('a.exitoso = true')
-        .andWhere('a.creadoEn >= :desde24h', { desde24h })
-        .getCount(),
-      this.auditoriaRepo
-        .createQueryBuilder('a')
-        .where('a.activo = true')
-        .andWhere('a.exitoso = false')
-        .andWhere('a.creadoEn >= :desde24h', { desde24h })
-        .getCount(),
+      aplicarExclusiones(
+        this.auditoriaRepo
+          .createQueryBuilder('a')
+          .where('a.activo = true')
+          .andWhere('a.exitoso = true')
+          .andWhere('a.creadoEn >= :desde24h', { desde24h }),
+      ).getCount(),
+      aplicarExclusiones(
+        this.auditoriaRepo
+          .createQueryBuilder('a')
+          .where('a.activo = true')
+          .andWhere('a.exitoso = false')
+          .andWhere('a.creadoEn >= :desde24h', { desde24h }),
+      ).getCount(),
     ]);
 
     return {

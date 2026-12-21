@@ -12,12 +12,12 @@ import { Repository } from 'typeorm';
 import {
   JWT_AUDIENCE,
   JWT_TOKEN_TIPO,
-  ROLES_BASE,
 } from '../../common/constants/dominio.constants';
 import {
   PERMISOS,
   PERMISOS_OFICINA,
   rolRequierePin,
+  tieneAccesoSistemaCompleto,
 } from '../../common/constants/permisos.constants';
 import {
   EstacionPlantaTokenPayload,
@@ -153,7 +153,7 @@ export class AuthService {
       permisos,
     };
 
-    const esSoloEstacion = this.esSoloEstacionPlanta(sesion.rolNombre, permisos);
+    const esSoloEstacion = this.esSoloEstacionPlanta(permisos);
 
     const diasSesionOficina = obtenerSessionTtlDias(this.configService);
     const diasSesion = esSoloEstacion ? 365 : diasSesionOficina;
@@ -176,24 +176,18 @@ export class AuthService {
     return { token, maxAgeMs, usuario: sesion };
   }
 
-  esSoloEstacionPlanta(rolNombre: string, permisos: string[]): boolean {
+  esSoloEstacionPlanta(permisos: string[]): boolean {
     const tieneOficina = permisos.some((p) =>
-      (PERMISOS_OFICINA as string[]).includes(p),
+      (PERMISOS_OFICINA as readonly string[]).includes(p),
     );
-    return (
-      rolNombre === ROLES_BASE.ESTACION_PLANTA ||
-      (permisos.includes(PERMISOS.ACCESO_ESTACION_PLANTA) && !tieneOficina)
-    );
+    return permisos.includes(PERMISOS.ACCESO_ESTACION_PLANTA) && !tieneOficina;
   }
 
-  private esAdminAutorizadoParaCerrarEstacion(
-    rolNombre: string,
-    permisos: string[],
-  ): boolean {
+  private esAdminAutorizadoParaCerrarEstacion(permisos: string[]): boolean {
     return (
-      rolNombre === ROLES_BASE.SYSADMIN ||
-      rolNombre === ROLES_BASE.ADMIN ||
-      permisos.includes(PERMISOS.ADMINISTRAR_SISTEMA)
+      tieneAccesoSistemaCompleto(permisos) ||
+      permisos.includes(PERMISOS.ADMINISTRAR_TERMINALES) ||
+      permisos.includes(PERMISOS.GESTIONAR_USUARIOS)
     );
   }
 
@@ -227,10 +221,7 @@ export class AuthService {
         return false;
       }
 
-      return this.esSoloEstacionPlanta(
-        usuario.rol.nombre,
-        usuario.rol.permisos ?? [],
-      );
+      return this.esSoloEstacionPlanta(usuario.rol.permisos ?? []);
     } catch {
       return false;
     }
@@ -338,7 +329,7 @@ export class AuthService {
       const permisos = usuario.rol.permisos ?? [];
       const autorizado =
         usuario.id === sesionActual.id ||
-        this.esAdminAutorizadoParaCerrarEstacion(usuario.rol.nombre, permisos);
+        this.esAdminAutorizadoParaCerrarEstacion(permisos);
       if (!autorizado) {
         const fallo = await this.lockoutService.registrarFallo(
           claveBloqueo,
@@ -483,12 +474,8 @@ export class AuthService {
 
       const permisos = usuario.rol.permisos ?? [];
       return (
-        usuario.rol.nombre === ROLES_BASE.SYSADMIN ||
-        usuario.rol.nombre === ROLES_BASE.ADMIN ||
-        usuario.rol.nombre === ROLES_BASE.ESTACION_PLANTA ||
         permisos.includes(PERMISOS.ACCESO_ESTACION_PLANTA) ||
-        permisos.includes(PERMISOS.VER_TABLERO) ||
-        permisos.includes(PERMISOS.ADMINISTRAR_SISTEMA)
+        permisos.some((p) => (PERMISOS_OFICINA as readonly string[]).includes(p))
       );
     } catch {
       return false;
@@ -637,16 +624,93 @@ export class AuthService {
     }
   }
 
-  async obtenerPanelAuditoria(filtros: FiltrosAuditoria = {}) {
-    const [auditoria, bloqueosActivos] = await Promise.all([
+  private async obtenerIdentidadesSistema(): Promise<{
+    usuarioIds: string[];
+    identificadoresLower: string[];
+    clavesBloqueo: Set<string>;
+  }> {
+    const usuarios = await this.usuarioRepo.find({
+      relations: { rol: true },
+    });
+    const usuariosSistema = usuarios.filter((u) =>
+      tieneAccesoSistemaCompleto(u.rol?.permisos ?? []),
+    );
+
+    const usuarioIds: string[] = [];
+    const identificadoresSet = new Set<string>();
+    const clavesBloqueo = new Set<string>();
+
+    for (const u of usuariosSistema) {
+      usuarioIds.push(u.id);
+      identificadoresSet.add(u.id.toLowerCase());
+      clavesBloqueo.add(`pin:${u.id}`);
+      if (u.nombre?.trim()) {
+        identificadoresSet.add(u.nombre.trim().toLowerCase());
+      }
+      if (u.usuario?.trim()) {
+        const usrLower = u.usuario.trim().toLowerCase();
+        identificadoresSet.add(usrLower);
+        clavesBloqueo.add(`login:${usrLower}`);
+        clavesBloqueo.add(`cierre-estacion:${usrLower}`);
+      }
+    }
+
+    return {
+      usuarioIds,
+      identificadoresLower: [...identificadoresSet],
+      clavesBloqueo,
+    };
+  }
+
+  private perteneceAIdentidadSistema(
+    bloqueo: { clave: string; identificador: string },
+    identidadesSistema: {
+      identificadoresLower: string[];
+      clavesBloqueo: Set<string>;
+    },
+  ): boolean {
+    return (
+      identidadesSistema.clavesBloqueo.has(bloqueo.clave) ||
+      identidadesSistema.identificadoresLower.includes(
+        bloqueo.identificador.trim().toLowerCase(),
+      )
+    );
+  }
+
+  async obtenerPanelAuditoria(
+    filtros: FiltrosAuditoria = {},
+    solicitante?: UsuarioSesion,
+  ) {
+    const veTodo = solicitante
+      ? tieneAccesoSistemaCompleto(solicitante.permisos ?? [])
+      : true;
+    const identidadesSistema = veTodo
+      ? null
+      : await this.obtenerIdentidadesSistema();
+
+    const filtrosEfectivos: FiltrosAuditoria = identidadesSistema
+      ? {
+          ...filtros,
+          excluirUsuarioIds: identidadesSistema.usuarioIds,
+          excluirIdentificadoresLower: identidadesSistema.identificadoresLower,
+        }
+      : filtros;
+
+    const [auditoria, todosBloqueosActivos] = await Promise.all([
       this.auditoriaService
-        ? this.auditoriaService.consultar(filtros)
+        ? this.auditoriaService.consultar(filtrosEfectivos)
         : Promise.resolve({
             eventos: [],
             resumen: { ultimas24hExitosos: 0, ultimas24hFallidos: 0 },
           }),
       this.lockoutService.listarBloqueosActivos(),
     ]);
+
+    const bloqueosActivos = identidadesSistema
+      ? todosBloqueosActivos.filter(
+          (b) => !this.perteneceAIdentidadSistema(b, identidadesSistema),
+        )
+      : todosBloqueosActivos;
 
     return {
       eventos: auditoria.eventos,
@@ -670,6 +734,19 @@ export class AuthService {
     admin: UsuarioSesion,
     contexto?: ContextoAccesoRequest,
   ): Promise<{ ok: true; identificador: string }> {
+    if (!tieneAccesoSistemaCompleto(admin.permisos ?? [])) {
+      const bloqueo = await this.lockoutService.obtenerPorId(bloqueoId);
+      if (!bloqueo) {
+        throw new NotFoundException('Bloqueo no encontrado.');
+      }
+      const identidadesSistema = await this.obtenerIdentidadesSistema();
+      if (this.perteneceAIdentidadSistema(bloqueo, identidadesSistema)) {
+        throw new ForbiddenException(
+          'No tenés permisos para desbloquear esta cuenta.',
+        );
+      }
+    }
+
     const desbloqueado = await this.lockoutService.desbloquearPorId(bloqueoId);
     if (!desbloqueado) {
       throw new NotFoundException('Bloqueo no encontrado.');

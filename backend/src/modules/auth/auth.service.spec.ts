@@ -55,7 +55,10 @@ import {
   JWT_TOKEN_TIPO,
   ROLES_BASE,
 } from '../../common/constants/dominio.constants';
-import { PERMISOS } from '../../common/constants/permisos.constants';
+import {
+  PERMISOS,
+  PERMISOS_POR_ROL_BASE,
+} from '../../common/constants/permisos.constants';
 import { EstacionPlantaGuard } from '../../common/guards/estacion-planta.guard';
 import { SesionTokenPayload } from '../../common/interfaces/usuario-sesion.interface';
 import { BloqueoAcceso, EstacionPlanta, Usuario } from '../../database/entities';
@@ -75,6 +78,7 @@ describe('Seguridad de Autenticación (JWT, Estación de Planta y Lockout)', () 
   };
   let usuarioRepo: {
     createQueryBuilder: jest.Mock;
+    find: jest.Mock;
     findOne: jest.Mock;
   };
   let estacionRepo: {
@@ -136,6 +140,7 @@ describe('Seguridad de Autenticación (JWT, Estación de Planta y Lockout)', () 
     };
     usuarioRepo = {
       createQueryBuilder: jest.fn(),
+      find: jest.fn().mockResolvedValue([]),
       findOne: jest.fn(),
     };
     estacionRepo = {
@@ -375,7 +380,7 @@ describe('Seguridad de Autenticación (JWT, Estación de Planta y Lockout)', () 
         activo: true,
         rol: {
           nombre: ROLES_BASE.ADMIN,
-          permisos: [PERMISOS.VER_TABLERO],
+          permisos: [...PERMISOS_POR_ROL_BASE.ADMIN],
           activo: true,
         },
       }),
@@ -542,7 +547,7 @@ describe('Seguridad de Autenticación (JWT, Estación de Planta y Lockout)', () 
         activo: true,
         rol: {
           nombre: ROLES_BASE.ADMIN,
-          permisos: [PERMISOS.VER_TABLERO],
+          permisos: [...PERMISOS_POR_ROL_BASE.ADMIN],
           activo: true,
         },
       }),
@@ -647,5 +652,96 @@ describe('Seguridad de Autenticación (JWT, Estación de Planta y Lockout)', () 
     expect(await authService.esTokenDeSoloEstacionPlanta(tokenEstacion)).toBe(
       false,
     );
+  });
+
+  it('filtra eventos y bloqueos de SYSADMIN cuando consulta auditoría un ADMIN, pero permite desbloquear cuentas no-sistema', async () => {
+    const sysadminUser = {
+      id: '11111111-1111-4111-8111-111111111111',
+      nombre: 'Sistemas (Sysadmin)',
+      usuario: 'sysadmin',
+      rol: {
+        nombre: ROLES_BASE.SYSADMIN,
+        permisos: [...PERMISOS_POR_ROL_BASE.SYSADMIN],
+      },
+    };
+    const adminUser = {
+      id: '22222222-2222-4222-8222-222222222222',
+      nombre: 'Dirección',
+      usuario: 'admin',
+      rol: {
+        nombre: ROLES_BASE.ADMIN,
+        permisos: [...PERMISOS_POR_ROL_BASE.ADMIN],
+      },
+    };
+    usuarioRepo.find.mockResolvedValue([sysadminUser, adminUser]);
+
+    // Generamos 5 fallos para sysadmin y 5 fallos para admin para crear 2 bloqueos activos
+    for (let i = 0; i < 5; i++) {
+      await lockoutService.registrarFallo('login:sysadmin', 'sysadmin', {
+        tipo: 'LOGIN',
+        ventanaMs: 60_000,
+        escalones: [{ desdeIntentos: 5, duracionMs: 60_000 }],
+        mensajeBloqueo: () => 'Bloqueado',
+      });
+      await lockoutService.registrarFallo('login:admin', 'admin', {
+        tipo: 'LOGIN',
+        ventanaMs: 60_000,
+        escalones: [{ desdeIntentos: 5, duracionMs: 60_000 }],
+        mensajeBloqueo: () => 'Bloqueado',
+      });
+    }
+
+    const sesionAdmin = {
+      id: adminUser.id,
+      nombre: adminUser.nombre,
+      usuario: adminUser.usuario,
+      rolId: 'rol-admin',
+      rolNombre: ROLES_BASE.ADMIN,
+      permisos: [...PERMISOS_POR_ROL_BASE.ADMIN],
+    };
+    const sesionSysadmin = {
+      id: sysadminUser.id,
+      nombre: sysadminUser.nombre,
+      usuario: sysadminUser.usuario,
+      rolId: 'rol-sysadmin',
+      rolNombre: ROLES_BASE.SYSADMIN,
+      permisos: [...PERMISOS_POR_ROL_BASE.SYSADMIN],
+    };
+
+    // ADMIN solo ve el bloqueo de admin y pasa exclusiones de sysadmin a auditoría
+    const panelAdmin = await authService.obtenerPanelAuditoria({}, sesionAdmin);
+    expect(panelAdmin.bloqueosActivos.map((b) => b.identificador)).toEqual(['admin']);
+    expect(panelAdmin.resumen.bloqueosActivos).toBe(1);
+    expect(auditoriaService.consultar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        excluirUsuarioIds: [sysadminUser.id],
+        excluirIdentificadoresLower: expect.arrayContaining(['sysadmin', 'sistemas (sysadmin)']),
+      }),
+    );
+
+    // SYSADMIN ve ambos bloqueos sin exclusiones
+    const panelSys = await authService.obtenerPanelAuditoria({}, sesionSysadmin);
+    expect(panelSys.bloqueosActivos.map((b) => b.identificador)).toEqual(
+      expect.arrayContaining(['sysadmin', 'admin']),
+    );
+    expect(panelSys.resumen.bloqueosActivos).toBe(2);
+
+    const bloqueoSys = panelSys.bloqueosActivos.find((b) => b.identificador === 'sysadmin')!;
+    const bloqueoAdm = panelSys.bloqueosActivos.find((b) => b.identificador === 'admin')!;
+
+    // ADMIN no puede desbloquear cuenta de SYSADMIN
+    await expect(
+      authService.desbloquearAcceso(bloqueoSys.id, sesionAdmin),
+    ).rejects.toThrow(ForbiddenException);
+
+    // ADMIN sí puede desbloquear cuenta de ADMIN/operarios
+    await expect(
+      authService.desbloquearAcceso(bloqueoAdm.id, sesionAdmin),
+    ).resolves.toEqual({ ok: true, identificador: 'admin' });
+
+    // SYSADMIN sí puede desbloquear cuenta de SYSADMIN
+    await expect(
+      authService.desbloquearAcceso(bloqueoSys.id, sesionSysadmin),
+    ).resolves.toEqual({ ok: true, identificador: 'sysadmin' });
   });
 });

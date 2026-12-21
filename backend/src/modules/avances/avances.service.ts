@@ -7,9 +7,11 @@ import {
 import { DataSource } from 'typeorm';
 import {
   ESTADOS_BASE,
-  ROLES_BASE,
 } from '../../common/constants/dominio.constants';
-import { PERMISOS } from '../../common/constants/permisos.constants';
+import {
+  PERMISOS,
+  tieneAccesoSistemaCompleto,
+} from '../../common/constants/permisos.constants';
 import type { UsuarioSesion } from '../../common/interfaces/usuario-sesion.interface';
 import { AvanceProduccion, PedidoItem, Usuario } from '../../database/entities';
 import { AuthService } from '../auth/auth.service';
@@ -37,8 +39,7 @@ export class AvancesService {
   ): Promise<AvanceProduccion> {
     const usuarioObjetivoId = dto.usuarioId ?? usuarioActual.id;
     const puedeImputarTerceros =
-      usuarioActual.rolNombre === ROLES_BASE.SYSADMIN ||
-      usuarioActual.permisos.includes(PERMISOS.ADMINISTRAR_SISTEMA) ||
+      tieneAccesoSistemaCompleto(usuarioActual.permisos) ||
       usuarioActual.permisos.includes(PERMISOS.GESTIONAR_PEDIDOS);
 
     if (usuarioObjetivoId !== usuarioActual.id && !puedeImputarTerceros) {

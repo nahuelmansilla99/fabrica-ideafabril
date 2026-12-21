@@ -1,7 +1,9 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { ROLES_BASE } from '../constants/dominio.constants';
-import { PERMISOS, PermisoCodigo } from '../constants/permisos.constants';
+import {
+  PermisoCodigo,
+  tieneAccesoSistemaCompleto,
+} from '../constants/permisos.constants';
 import { PERMISOS_KEY } from '../decorators/permisos.decorator';
 import { ROLES_KEY } from '../decorators/roles.decorator';
 import { UsuarioSesion } from '../interfaces/usuario-sesion.interface';
@@ -33,11 +35,8 @@ export class RolesGuard implements CanActivate {
       throw new ForbiddenException('No tenés permisos para realizar esta acción.');
     }
 
-    // SYSADMIN siempre tiene acceso completo
-    if (
-      user.rolNombre === ROLES_BASE.SYSADMIN ||
-      user.permisos?.includes(PERMISOS.ADMINISTRAR_SISTEMA)
-    ) {
+    // Quien posee ADMINISTRAR_SISTEMA tiene acceso completo
+    if (tieneAccesoSistemaCompleto(user.permisos ?? [])) {
       return true;
     }
 

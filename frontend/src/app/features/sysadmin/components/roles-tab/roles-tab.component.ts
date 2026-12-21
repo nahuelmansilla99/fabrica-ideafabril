@@ -10,7 +10,11 @@ import {
   viewChild,
 } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { DefinicionPermisoDto, RolDto } from '../../../../core/models/api.models';
+import {
+  CategoriaPermiso,
+  DefinicionPermisoDto,
+  RolDto,
+} from '../../../../core/models/api.models';
 import { ApiService } from '../../../../core/services/api.service';
 import { ToggleSwitchComponent } from '../../../../shared/components/toggle-switch/toggle-switch.component';
 import { extraerMensajeError } from '../../../../shared/utils/formato.util';
@@ -47,7 +51,16 @@ export class RolesTabComponent {
     [...this.roles()].sort((a, b) => Number(b.activo) - Number(a.activo)),
   );
 
-  readonly categorias: Array<'Oficina' | 'Planta' | 'Sistemas'> = ['Oficina', 'Planta', 'Sistemas'];
+  readonly categorias: readonly CategoriaPermiso[] = [
+    'Oficina',
+    'Planta',
+    'Administración',
+    'Sistemas',
+  ];
+
+  readonly categoriasAsignables = computed(() =>
+    this.categorias.filter((cat) => this.permisosPorCategoria(cat).length > 0),
+  );
 
   readonly etiquetasPermisos = computed(() => {
     const mapa = new Map<string, string>();
@@ -62,8 +75,18 @@ export class RolesTabComponent {
     descripcion: ['', [Validators.maxLength(255)]],
   });
 
-  permisosPorCategoria(cat: 'Oficina' | 'Planta' | 'Sistemas'): DefinicionPermisoDto[] {
-    return this.permisosDisponibles().filter((p) => p.categoria === cat);
+  permisosPorCategoria(cat: CategoriaPermiso): DefinicionPermisoDto[] {
+    return this.permisosDisponibles().filter(
+      (p) => p.categoria === cat && p.asignable !== false,
+    );
+  }
+
+  esEditable(rol: RolDto): boolean {
+    return rol.editable !== false;
+  }
+
+  esRenombrable(rol: RolDto): boolean {
+    return rol.renombrable !== false;
   }
 
   tienePermisoSeleccionado(codigo: string): boolean {
@@ -89,6 +112,7 @@ export class RolesTabComponent {
   }
 
   editar(rol: RolDto): void {
+    if (!this.esEditable(rol)) return;
     this.error.emit(null);
     this.intentoEnvio.set(false);
     this.rolEditando.set(rol);
@@ -97,7 +121,7 @@ export class RolesTabComponent {
       nombre: rol.nombre,
       descripcion: rol.descripcion ?? '',
     });
-    if (rol.nombre === 'SYSADMIN') {
+    if (!this.esRenombrable(rol)) {
       this.form.controls.nombre.disable();
     } else {
       this.form.controls.nombre.enable();
@@ -134,7 +158,7 @@ export class RolesTabComponent {
 
       if (editando) {
         await this.api.actualizarRol(editando.id, {
-          ...(editando.nombre === 'SYSADMIN' ? {} : { nombre: raw.nombre.trim() }),
+          ...(this.esRenombrable(editando) ? { nombre: raw.nombre.trim() } : {}),
           descripcion: raw.descripcion.trim() || null,
           permisos,
         });

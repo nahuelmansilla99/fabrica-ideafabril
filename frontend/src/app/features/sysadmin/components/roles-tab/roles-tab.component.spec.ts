@@ -104,4 +104,41 @@ describe('RolesTabComponent', () => {
     await fixture.whenStable();
     expect(api.actualizarRol).toHaveBeenCalledWith('rol-inactivo', { activo: true });
   });
+
+  it('muestra Solo lectura para roles no editables y oculta permisos no asignables', () => {
+    const fixture = TestBed.createComponent(RolesTabComponent);
+    fixture.componentRef.setInput('permisosDisponibles', [
+      {
+        codigo: 'VER_TABLERO',
+        etiqueta: 'Ver tablero',
+        descripcion: 'Ver',
+        categoria: 'Oficina',
+        asignable: true,
+      },
+      {
+        codigo: 'ADMINISTRAR_SISTEMA',
+        etiqueta: 'Administrar sistema',
+        descripcion: 'Sysadmin',
+        categoria: 'Sistemas',
+        asignable: false,
+      },
+    ]);
+    fixture.componentRef.setInput('roles', [
+      {
+        id: 'rol-admin',
+        nombre: 'ADMIN',
+        descripcion: 'Dirección',
+        permisos: ['VER_TABLERO'],
+        activo: true,
+        creadoEn: '',
+        editable: false,
+      },
+    ]);
+    fixture.detectChanges();
+
+    const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(texto).toContain('Solo lectura');
+    expect(fixture.componentInstance.categoriasAsignables()).toEqual(['Oficina']);
+    expect(fixture.nativeElement.querySelectorAll('input[type="checkbox"]').length).toBe(1);
+  });
 });

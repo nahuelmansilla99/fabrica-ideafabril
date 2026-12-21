@@ -200,6 +200,10 @@ export class LoginLockoutService {
     });
   }
 
+  async obtenerPorId(id: string): Promise<BloqueoAcceso | null> {
+    return this.bloqueoRepo.findOne({ where: { id } });
+  }
+
   async desbloquearPorId(id: string): Promise<BloqueoAcceso | null> {
     const registro = await this.bloqueoRepo.findOne({ where: { id } });
     if (!registro) return null;

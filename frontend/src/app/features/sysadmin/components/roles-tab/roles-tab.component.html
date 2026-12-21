@@ -77,8 +77,12 @@
           Permisos habilitados ({{ permisosSeleccionados().length }})
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          @for (cat of categorias; track cat) {
+        <div
+          class="grid grid-cols-1 md:grid-cols-2 gap-4"
+          [class.xl:grid-cols-4]="categoriasAsignables().length >= 4"
+          [class.lg:grid-cols-3]="categoriasAsignables().length === 3"
+        >
+          @for (cat of categoriasAsignables(); track cat) {
             <div class="rounded-control border border-ui-borde bg-ui-tarjeta p-3.5 space-y-2.5">
               <div class="text-xs font-extrabold uppercase tracking-wider text-ui-textoSuave border-b border-ui-borde pb-1.5">
                 {{ cat }}
@@ -173,21 +177,27 @@
               }
             </td>
             <td class="py-3 text-right align-top whitespace-nowrap">
-              <div class="inline-flex items-center justify-end gap-3">
-                <button
-                  type="button"
-                  (click)="editar(r)"
-                  class="text-xs font-bold text-marca-acento hover:underline"
-                >
-                  Editar
-                </button>
-                <app-toggle-switch
-                  [activo]="r.activo"
-                  [deshabilitado]="cambiandoEstadoId() === r.id"
-                  [etiquetaAria]="(r.activo ? 'Desactivar' : 'Activar') + ' rol ' + r.nombre"
-                  (cambiar)="toggleActivo(r, $event)"
-                />
-              </div>
+              @if (esEditable(r)) {
+                <div class="inline-flex items-center justify-end gap-3">
+                  <button
+                    type="button"
+                    (click)="editar(r)"
+                    class="text-xs font-bold text-marca-acento hover:underline"
+                  >
+                    Editar
+                  </button>
+                  <app-toggle-switch
+                    [activo]="r.activo"
+                    [deshabilitado]="cambiandoEstadoId() === r.id"
+                    [etiquetaAria]="(r.activo ? 'Desactivar' : 'Activar') + ' rol ' + r.nombre"
+                    (cambiar)="toggleActivo(r, $event)"
+                  />
+                </div>
+              } @else {
+                <span class="inline-flex items-center px-2.5 py-1 rounded bg-ui-sutil border border-ui-borde text-[11px] font-semibold text-ui-textoSuave">
+                  Solo lectura
+                </span>
+              }
             </td>
           </tr>
         }

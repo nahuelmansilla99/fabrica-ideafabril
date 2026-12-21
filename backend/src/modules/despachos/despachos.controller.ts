@@ -34,7 +34,7 @@ export class DespachosController {
   }
 
   @Patch(':id/reactivar')
-  @Permisos(PERMISOS.ADMINISTRAR_SISTEMA)
+  @Permisos(PERMISOS.REACTIVAR_REGISTROS)
   reactivar(@Param('id', ParseUUIDPipe) id: string) {
     return this.despachosService.reactivar(id);
   }

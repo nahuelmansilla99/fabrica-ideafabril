@@ -253,7 +253,7 @@
                             >
                               Anular
                             </button>
-                          } @else if (auth.esSysadmin()) {
+                          } @else if (auth.tienePermiso('REACTIVAR_REGISTROS')) {
                             <button
                               type="button"
                               (click)="reactivarAvance(av.id)"
@@ -317,7 +317,7 @@
                             >
                               Anular
                             </button>
-                          } @else if (auth.esSysadmin()) {
+                          } @else if (auth.tienePermiso('REACTIVAR_REGISTROS')) {
                             <button
                               type="button"
                               (click)="reactivarDespacho(d.id)"

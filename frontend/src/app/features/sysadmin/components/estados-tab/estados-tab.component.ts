@@ -50,6 +50,10 @@ export class EstadosTabComponent {
     descripcion: ['', [Validators.maxLength(255)]],
   });
 
+  esProtegido(estado: EstadoDto): boolean {
+    return Boolean(estado.protegido);
+  }
+
   nombreInvalido(): boolean {
     const ctrl = this.form.controls.nombre;
     return (ctrl.touched || this.intentoEnvio()) && ctrl.invalid;
@@ -63,6 +67,11 @@ export class EstadosTabComponent {
       nombre: estado.nombre,
       descripcion: estado.descripcion ?? '',
     });
+    if (this.esProtegido(estado)) {
+      this.form.controls.nombre.disable();
+    } else {
+      this.form.controls.nombre.enable();
+    }
     setTimeout(() => {
       this.formCardRef()?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
       this.nombreInputRef()?.nativeElement.focus();
@@ -72,6 +81,7 @@ export class EstadosTabComponent {
   cancelarEdicion(): void {
     this.estadoEditando.set(null);
     this.intentoEnvio.set(false);
+    this.form.controls.nombre.enable();
     this.form.reset({ nombre: '', descripcion: '' });
   }
 
@@ -92,7 +102,7 @@ export class EstadosTabComponent {
 
       if (editando) {
         await this.api.actualizarEstado(editando.id, {
-          nombre: raw.nombre.trim(),
+          ...(this.esProtegido(editando) ? {} : { nombre: raw.nombre.trim() }),
           descripcion: raw.descripcion.trim() || null,
         });
         this.exito.emit(`Estado "${raw.nombre.trim().toUpperCase()}" actualizado correctamente.`);

@@ -19,11 +19,9 @@ import type { Request, Response } from 'express';
 import {
   COOKIE_AUTH,
   COOKIE_ESTACION_PLANTA,
-  ROLES_BASE,
 } from '../../common/constants/dominio.constants';
 import { PERMISOS } from '../../common/constants/permisos.constants';
 import { Permisos } from '../../common/decorators/permisos.decorator';
-import { Roles } from '../../common/decorators/roles.decorator';
 import { UsuarioActual } from '../../common/decorators/usuario-actual.decorator';
 import { EstacionPlantaGuard } from '../../common/guards/estacion-planta.guard';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -139,7 +137,7 @@ export class AuthController {
   @Post('estacion-planta/autorizar')
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(ROLES_BASE.SYSADMIN)
+  @Permisos(PERMISOS.ADMINISTRAR_TERMINALES)
   async autorizarEstacion(
     @UsuarioActual() usuario: UsuarioSesion,
     @Req() req: Request,
@@ -160,7 +158,7 @@ export class AuthController {
   @Post('estacion-planta/revocar')
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(ROLES_BASE.SYSADMIN)
+  @Permisos(PERMISOS.ADMINISTRAR_TERMINALES)
   async revocarEstacion(
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
@@ -176,7 +174,7 @@ export class AuthController {
   @Post('estacion-planta/revocar-todas')
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(ROLES_BASE.SYSADMIN)
+  @Permisos(PERMISOS.ADMINISTRAR_TERMINALES)
   async revocarTodasLasEstaciones(@Res({ passthrough: true }) res: Response) {
     const revocadas = await this.authService.revocarTodasLasEstacionesPlanta();
     res.clearCookie(COOKIE_ESTACION_PLANTA, this.cookieBaseOptions());
@@ -193,8 +191,9 @@ export class AuthController {
 
   @Get('auditoria')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Permisos(PERMISOS.ADMINISTRAR_SISTEMA)
+  @Permisos(PERMISOS.VER_AUDITORIA)
   obtenerAuditoria(
+    @UsuarioActual() solicitante: UsuarioSesion,
     @Query('soloFallidos') soloFallidos?: string,
     @Query('resultado') resultado?: string,
     @Query('tipo') tipo?: string,
@@ -206,19 +205,22 @@ export class AuthController {
       resultado === 'exitosos' || resultado === 'fallidos'
         ? resultado
         : undefined;
-    return this.authService.obtenerPanelAuditoria({
-      soloFallidos: soloFallidos === 'true',
-      resultado: resultadoValido,
-      tipo: tipo?.trim() || undefined,
-      busqueda: busqueda?.trim() || undefined,
-      limite: Number.isFinite(limiteNum) ? limiteNum : undefined,
-    });
+    return this.authService.obtenerPanelAuditoria(
+      {
+        soloFallidos: soloFallidos === 'true',
+        resultado: resultadoValido,
+        tipo: tipo?.trim() || undefined,
+        busqueda: busqueda?.trim() || undefined,
+        limite: Number.isFinite(limiteNum) ? limiteNum : undefined,
+      },
+      solicitante,
+    );
   }
 
   @Post('bloqueos/:id/desbloquear')
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Permisos(PERMISOS.ADMINISTRAR_SISTEMA)
+  @Permisos(PERMISOS.VER_AUDITORIA)
   desbloquear(
     @Param('id', ParseUUIDPipe) id: string,
     @UsuarioActual() admin: UsuarioSesion,

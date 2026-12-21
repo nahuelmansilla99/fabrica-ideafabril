@@ -23,25 +23,25 @@ export class EstadosController {
   constructor(private readonly estadosService: EstadosService) {}
 
   @Get()
-  @Permisos(PERMISOS.VER_TABLERO, PERMISOS.GESTIONAR_PEDIDOS, PERMISOS.ADMINISTRAR_SISTEMA)
+  @Permisos(PERMISOS.VER_TABLERO, PERMISOS.GESTIONAR_PEDIDOS, PERMISOS.GESTIONAR_ESTADOS)
   listar(@Query('incluirInactivos') incluirInactivos?: string) {
     return this.estadosService.listar(incluirInactivos === 'true');
   }
 
   @Post()
-  @Permisos(PERMISOS.ADMINISTRAR_SISTEMA)
+  @Permisos(PERMISOS.GESTIONAR_ESTADOS)
   crear(@Body() dto: CrearEstadoDto) {
     return this.estadosService.crear(dto);
   }
 
   @Patch(':id')
-  @Permisos(PERMISOS.ADMINISTRAR_SISTEMA)
+  @Permisos(PERMISOS.GESTIONAR_ESTADOS)
   actualizar(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ActualizarEstadoDto) {
     return this.estadosService.actualizar(id, dto);
   }
 
   @Delete(':id')
-  @Permisos(PERMISOS.ADMINISTRAR_SISTEMA)
+  @Permisos(PERMISOS.GESTIONAR_ESTADOS)
   desactivar(@Param('id', ParseUUIDPipe) id: string) {
     return this.estadosService.desactivar(id);
   }

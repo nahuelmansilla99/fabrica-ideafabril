@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { PERMISOS } from '../../../../core/constants/permisos.constants';
 import {
   DefinicionPermisoDto,
   EstadoDto,
@@ -14,7 +15,21 @@ import { EstadosTabComponent } from '../../components/estados-tab/estados-tab.co
 import { RolesTabComponent } from '../../components/roles-tab/roles-tab.component';
 import { UsuariosTabComponent } from '../../components/usuarios-tab/usuarios-tab.component';
 
-type TabSysadmin = 'usuarios' | 'roles' | 'estados' | 'estacion' | 'auditoria';
+export type TabAdministracion = 'usuarios' | 'roles' | 'estados' | 'estacion' | 'auditoria';
+
+interface DefinicionTab {
+  id: TabAdministracion;
+  etiqueta: string;
+  permiso: string;
+}
+
+const DEFINICIONES_TABS: readonly DefinicionTab[] = [
+  { id: 'usuarios', etiqueta: 'Usuarios y PINs', permiso: PERMISOS.GESTIONAR_USUARIOS },
+  { id: 'roles', etiqueta: 'Roles y Permisos', permiso: PERMISOS.GESTIONAR_ROLES },
+  { id: 'estados', etiqueta: 'Estados de pedidos', permiso: PERMISOS.GESTIONAR_ESTADOS },
+  { id: 'estacion', etiqueta: 'PC de Planta y TV', permiso: PERMISOS.ADMINISTRAR_TERMINALES },
+  { id: 'auditoria', etiqueta: 'Seguridad y Auditoría', permiso: PERMISOS.VER_AUDITORIA },
+];
 
 @Component({
   selector: 'app-sysadmin',
@@ -35,8 +50,9 @@ export class SysadminComponent implements OnInit {
   private readonly api = inject(ApiService);
   readonly auth = inject(AuthService);
 
+  readonly permisos = PERMISOS;
   readonly origenActual = typeof window !== 'undefined' ? window.location.origin : '';
-  readonly tab = signal<TabSysadmin>('usuarios');
+  readonly tab = signal<TabAdministracion>('usuarios');
   readonly error = signal<string | null>(null);
   readonly mensaje = signal<string | null>(null);
 
@@ -45,16 +61,36 @@ export class SysadminComponent implements OnInit {
   readonly estados = signal<EstadoDto[]>([]);
   readonly permisosDisponibles = signal<DefinicionPermisoDto[]>([]);
 
+  readonly tabsDisponibles = computed(() =>
+    DEFINICIONES_TABS.filter((t) => this.auth.tienePermiso(t.permiso)),
+  );
+
   async ngOnInit(): Promise<void> {
+    const disponibles = this.tabsDisponibles();
+    if (disponibles.length > 0 && !disponibles.some((t) => t.id === this.tab())) {
+      this.tab.set(disponibles[0].id);
+    }
     await this.cargarTodo();
   }
 
+  seleccionarTab(id: TabAdministracion): void {
+    this.tab.set(id);
+    this.error.set(null);
+    this.mensaje.set(null);
+  }
+
   async cargarTodo(): Promise<void> {
+    const puedeUsuarios = this.auth.tienePermiso(PERMISOS.GESTIONAR_USUARIOS);
+    const puedeRoles = this.auth.tienePermiso(PERMISOS.GESTIONAR_ROLES);
+    const puedeEstados = this.auth.tienePermiso(PERMISOS.GESTIONAR_ESTADOS);
+
     const [usuarios, roles, estados, permisos] = await Promise.all([
-      this.api.listarUsuarios(true),
-      this.api.listarRoles(true),
-      this.api.listarEstados(true),
-      this.api.obtenerPermisosDisponibles(),
+      puedeUsuarios ? this.api.listarUsuarios(true) : Promise.resolve<UsuarioDto[]>([]),
+      puedeUsuarios || puedeRoles ? this.api.listarRoles(true) : Promise.resolve<RolDto[]>([]),
+      puedeEstados ? this.api.listarEstados(true) : Promise.resolve<EstadoDto[]>([]),
+      puedeRoles
+        ? this.api.obtenerPermisosDisponibles()
+        : Promise.resolve<DefinicionPermisoDto[]>([]),
     ]);
     this.usuarios.set(usuarios);
     this.roles.set(roles);

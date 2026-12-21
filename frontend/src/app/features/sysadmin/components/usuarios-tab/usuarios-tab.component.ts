@@ -10,22 +10,12 @@ import {
   viewChild,
 } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { PERMISOS, PERMISOS_CON_LOGIN } from '../../../../core/constants/permisos.constants';
 import { RolDto, UsuarioDto } from '../../../../core/models/api.models';
 import { ApiService } from '../../../../core/services/api.service';
 import { PasswordInputComponent } from '../../../../shared/components/password-input/password-input.component';
 import { ToggleSwitchComponent } from '../../../../shared/components/toggle-switch/toggle-switch.component';
 import { extraerMensajeError } from '../../../../shared/utils/formato.util';
-
-const PERMISOS_CON_LOGIN = [
-  'VER_TABLERO',
-  'GESTIONAR_PEDIDOS',
-  'REGISTRAR_DESPACHOS',
-  'VER_REPORTES',
-  'GESTIONAR_CATALOGOS',
-  'ANULAR_AVANCES',
-  'ACCESO_ESTACION_PLANTA',
-  'ADMINISTRAR_SISTEMA',
-];
 
 @Component({
   selector: 'app-usuarios-tab',
@@ -58,7 +48,9 @@ export class UsuariosTabComponent {
   readonly usuariosOrdenados = computed(() =>
     [...this.usuarios()].sort((a, b) => Number(b.activo) - Number(a.activo)),
   );
-  readonly rolesActivos = computed(() => this.roles().filter((r) => r.activo));
+  readonly rolesActivos = computed(() =>
+    this.roles().filter((r) => r.activo && r.asignableAUsuarios !== false),
+  );
 
   readonly rolActual = computed(() => {
     const id = this.rolSeleccionadoId();
@@ -68,13 +60,15 @@ export class UsuariosTabComponent {
   readonly requiereLogin = computed(() => {
     const rol = this.rolActual();
     if (!rol) return false;
-    return (rol.permisos ?? []).some((p) => PERMISOS_CON_LOGIN.includes(p));
+    return (rol.permisos ?? []).some((p) =>
+      (PERMISOS_CON_LOGIN as readonly string[]).includes(p),
+    );
   });
 
   readonly requierePin = computed(() => {
     const rol = this.rolActual();
     if (!rol) return false;
-    return (rol.permisos ?? []).includes('CARGAR_AVANCES_PLANTA');
+    return (rol.permisos ?? []).includes(PERMISOS.CARGAR_AVANCES_PLANTA);
   });
 
   readonly form = this.fb.group({

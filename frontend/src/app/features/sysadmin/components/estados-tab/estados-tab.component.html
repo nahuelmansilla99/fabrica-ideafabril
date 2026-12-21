@@ -108,6 +108,11 @@
           >
             <td class="py-3 font-bold text-marca-acento" [class.opacity-55]="!e.activo">
               {{ e.nombre }}
+              @if (esProtegido(e)) {
+                <span class="ml-1.5 text-[11px] font-semibold px-1.5 py-0.5 rounded bg-marca-acentoSuave text-marca-acento">
+                  Estado base
+                </span>
+              }
               @if (!e.activo) {
                 <span class="ml-1.5 text-[11px] font-semibold px-1.5 py-0.5 rounded bg-ui-borde text-ui-textoSuave">
                   Inactivo
@@ -131,7 +136,7 @@
                 </button>
                 <app-toggle-switch
                   [activo]="e.activo"
-                  [deshabilitado]="cambiandoEstadoId() === e.id"
+                  [deshabilitado]="cambiandoEstadoId() === e.id || esProtegido(e)"
                   [etiquetaAria]="(e.activo ? 'Desactivar' : 'Activar') + ' estado ' + e.nombre"
                   (cambiar)="toggleActivo(e, $event)"
                 />

@@ -1,6 +1,11 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import {
+  PERMISOS,
+  PERMISOS_OFICINA,
+  PERMISOS_PANEL_ADMIN,
+} from '../constants/permisos.constants';
 import { UsuarioSesion } from '../models/api.models';
 
 @Injectable({ providedIn: 'root' })
@@ -12,46 +17,35 @@ export class AuthService {
   readonly inicializado = signal<boolean>(false);
 
   readonly estaAutenticado = computed(() => this.usuario() !== null);
-  readonly esSysadmin = computed(
-    () =>
-      this.usuario()?.rolNombre === 'SYSADMIN' ||
-      Boolean(this.usuario()?.permisos?.includes('ADMINISTRAR_SISTEMA')),
+  readonly esSysadmin = computed(() =>
+    Boolean(this.usuario()?.permisos?.includes(PERMISOS.ADMINISTRAR_SISTEMA)),
+  );
+  readonly puedeVerPanelAdministracion = computed(() =>
+    this.tieneAlgunPermiso(PERMISOS_PANEL_ADMIN),
   );
   readonly esEstacionPlanta = computed(() => {
     const u = this.usuario();
     if (!u) return false;
     const permisos = u.permisos ?? [];
     const tieneOficina = permisos.some((p) =>
-      [
-        'VER_TABLERO',
-        'GESTIONAR_PEDIDOS',
-        'REGISTRAR_DESPACHOS',
-        'VER_REPORTES',
-        'GESTIONAR_CATALOGOS',
-        'ADMINISTRAR_SISTEMA',
-      ].includes(p),
+      (PERMISOS_OFICINA as readonly string[]).includes(p),
     );
-    return (
-      u.rolNombre === 'ESTACION_PLANTA' ||
-      (permisos.includes('ACCESO_ESTACION_PLANTA') && !tieneOficina)
-    );
+    return permisos.includes(PERMISOS.ACCESO_ESTACION_PLANTA) && !tieneOficina;
   });
-  readonly esAdminOSysadmin = computed(() => {
-    const u = this.usuario();
-    if (!u) return false;
-    return (
-      u.rolNombre === 'SYSADMIN' ||
-      u.rolNombre === 'ADMIN' ||
-      Boolean(u.permisos?.includes('VER_TABLERO')) ||
-      Boolean(u.permisos?.includes('ADMINISTRAR_SISTEMA'))
-    );
-  });
+  readonly esAdminOSysadmin = computed(() =>
+    this.tieneAlgunPermiso(PERMISOS_OFICINA),
+  );
 
   tienePermiso(permiso: string): boolean {
     const u = this.usuario();
     if (!u) return false;
-    if (u.rolNombre === 'SYSADMIN') return true;
-    return (u.permisos ?? []).includes(permiso);
+    const permisos = u.permisos ?? [];
+    if (permisos.includes(PERMISOS.ADMINISTRAR_SISTEMA)) return true;
+    return permisos.includes(permiso);
+  }
+
+  tieneAlgunPermiso(permisosRequeridos: readonly string[]): boolean {
+    return permisosRequeridos.some((p) => this.tienePermiso(p));
   }
 
   async cargarSesion(): Promise<void> {

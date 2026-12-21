@@ -1,8 +1,11 @@
+export type CategoriaPermiso = 'Oficina' | 'Planta' | 'Administración' | 'Sistemas';
+
 export interface DefinicionPermisoDto {
   codigo: string;
   etiqueta: string;
   descripcion: string;
-  categoria: 'Oficina' | 'Planta' | 'Sistemas';
+  categoria: CategoriaPermiso;
+  asignable?: boolean;
 }
 
 export interface RolDto {
@@ -12,6 +15,9 @@ export interface RolDto {
   permisos: string[];
   activo: boolean;
   creadoEn: string;
+  editable?: boolean;
+  asignableAUsuarios?: boolean;
+  renombrable?: boolean;
 }
 
 export interface EstadoDto {
@@ -20,6 +26,7 @@ export interface EstadoDto {
   descripcion: string | null;
   activo: boolean;
   creadoEn: string;
+  protegido?: boolean;
 }
 
 export interface UsuarioSesion {

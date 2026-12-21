@@ -3,59 +3,35 @@
 
   <main class="max-w-[1400px] w-full mx-auto px-6 py-7 flex-1 space-y-6">
     <div>
-      <h1 class="text-4xl font-extrabold text-marca-acento tracking-tight">Panel de Sistemas (SYSADMIN)</h1>
+      <h1 class="text-4xl font-extrabold text-marca-acento tracking-tight">
+        {{ auth.esSysadmin() ? 'Panel de Sistemas (SYSADMIN)' : 'Panel de Administración' }}
+      </h1>
       <p class="text-sm text-ui-textoSuave mt-1">
-        Gestión de usuarios, PINs de planta, roles con permisos configurables, estados de pedidos y terminales.
+        {{
+          auth.esSysadmin()
+            ? 'Gestión de usuarios, PINs de planta, roles con permisos configurables, estados de pedidos, terminales y seguridad.'
+            : 'Gestión de usuarios, PINs de planta, roles operativos y auditoría de accesos.'
+        }}
       </p>
     </div>
 
-    <div class="flex items-center gap-2 border-b border-ui-borde pb-3">
-      <button
-        type="button"
-        (click)="tab.set('usuarios'); error.set(null); mensaje.set(null)"
-        class="px-4 py-2 rounded-control text-sm font-bold transition"
-        [class]="tab() === 'usuarios' ? 'bg-marca-acento text-white' : 'bg-ui-tarjeta text-marca-acento border border-ui-borde'"
-      >
-        Usuarios y PINs
-      </button>
-      <button
-        type="button"
-        (click)="tab.set('roles'); error.set(null); mensaje.set(null)"
-        class="px-4 py-2 rounded-control text-sm font-bold transition"
-        [class]="tab() === 'roles' ? 'bg-marca-acento text-white' : 'bg-ui-tarjeta text-marca-acento border border-ui-borde'"
-      >
-        Roles y Permisos
-      </button>
-      <button
-        type="button"
-        (click)="tab.set('estados'); error.set(null); mensaje.set(null)"
-        class="px-4 py-2 rounded-control text-sm font-bold transition"
-        [class]="tab() === 'estados' ? 'bg-marca-acento text-white' : 'bg-ui-tarjeta text-marca-acento border border-ui-borde'"
-      >
-        Estados de pedidos
-      </button>
-      <button
-        type="button"
-        (click)="tab.set('estacion'); error.set(null); mensaje.set(null)"
-        class="px-4 py-2 rounded-control text-sm font-bold transition"
-        [class]="tab() === 'estacion' ? 'bg-marca-acento text-white' : 'bg-ui-tarjeta text-marca-acento border border-ui-borde'"
-      >
-        PC de Planta y TV
-      </button>
-      <button
-        type="button"
-        (click)="tab.set('auditoria'); error.set(null); mensaje.set(null)"
-        class="px-4 py-2 rounded-control text-sm font-bold transition"
-        [class]="tab() === 'auditoria' ? 'bg-marca-acento text-white' : 'bg-ui-tarjeta text-marca-acento border border-ui-borde'"
-      >
-        Seguridad y Auditoría
-      </button>
+    <div class="flex flex-wrap items-center gap-2 border-b border-ui-borde pb-3">
+      @for (t of tabsDisponibles(); track t.id) {
+        <button
+          type="button"
+          (click)="seleccionarTab(t.id)"
+          class="px-4 py-2 rounded-control text-sm font-bold transition"
+          [class]="tab() === t.id ? 'bg-marca-acento text-white' : 'bg-ui-tarjeta text-marca-acento border border-ui-borde'"
+        >
+          {{ t.etiqueta }}
+        </button>
+      }
     </div>
 
     <app-alerta-banner tipo="error" [mensaje]="error()" [cerrable]="true" (cerrar)="error.set(null)" />
     <app-alerta-banner tipo="exito" [mensaje]="mensaje()" [cerrable]="true" (cerrar)="mensaje.set(null)" />
 
-    @if (tab() === 'usuarios') {
+    @if (tab() === 'usuarios' && auth.tienePermiso(permisos.GESTIONAR_USUARIOS)) {
       <app-usuarios-tab
         [usuarios]="usuarios()"
         [roles]="roles()"
@@ -65,7 +41,7 @@
       />
     }
 
-    @if (tab() === 'roles') {
+    @if (tab() === 'roles' && auth.tienePermiso(permisos.GESTIONAR_ROLES)) {
       <app-roles-tab
         [roles]="roles()"
         [permisosDisponibles]="permisosDisponibles()"
@@ -75,7 +51,7 @@
       />
     }
 
-    @if (tab() === 'estados') {
+    @if (tab() === 'estados' && auth.tienePermiso(permisos.GESTIONAR_ESTADOS)) {
       <app-estados-tab
         [estados]="estados()"
         (recargar)="cargarTodo()"
@@ -84,8 +60,8 @@
       />
     }
 
-    @if (tab() === 'estacion') {
-      <div class="grid grid-cols-2 gap-6">
+    @if (tab() === 'estacion' && auth.tienePermiso(permisos.ADMINISTRAR_TERMINALES)) {
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <section class="bg-ui-tarjeta border border-ui-borde rounded-tarjeta p-6 shadow-sm space-y-4">
           <h2 class="text-xl font-bold text-marca-acento">PC del Centro de Producción</h2>
           <p class="text-sm text-ui-textoSuave">
@@ -141,7 +117,7 @@
       </div>
     }
 
-    @if (tab() === 'auditoria') {
+    @if (tab() === 'auditoria' && auth.tienePermiso(permisos.VER_AUDITORIA)) {
       <app-auditoria-tab
         (exito)="mostrarExito($event)"
         (error)="mostrarError($event)"

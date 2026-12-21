@@ -185,4 +185,32 @@ describe('UsuariosTabComponent', () => {
     await fixture.whenStable();
     expect(api.actualizarUsuario).toHaveBeenCalledWith('u-inactivo', { activo: true });
   });
+
+  it('oculta del selector los roles marcados como no asignables a usuarios', () => {
+    const fixture = TestBed.createComponent(UsuariosTabComponent);
+    fixture.componentRef.setInput('usuarios', []);
+    fixture.componentRef.setInput('roles', [
+      {
+        id: 'rol-sys',
+        nombre: 'SYSADMIN',
+        descripcion: 'Sistemas',
+        permisos: ['ADMINISTRAR_SISTEMA'],
+        activo: true,
+        creadoEn: '',
+        asignableAUsuarios: false,
+      },
+      {
+        id: 'rol-adm',
+        nombre: 'ADMIN',
+        descripcion: 'Dirección',
+        permisos: ['GESTIONAR_USUARIOS'],
+        activo: true,
+        creadoEn: '',
+        asignableAUsuarios: true,
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.rolesActivos().map((r) => r.nombre)).toEqual(['ADMIN']);
+  });
 });
