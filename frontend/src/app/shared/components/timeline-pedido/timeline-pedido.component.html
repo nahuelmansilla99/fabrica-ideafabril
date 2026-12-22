@@ -4,8 +4,8 @@
       ? 'rounded-control px-3.5 py-2.5 bg-tv-sutil/80 border border-tv-borde'
       : grande()
         ? compacto()
-          ? 'rounded-tarjeta px-5 py-2.5 bg-ui-tarjeta border border-ui-borde shadow-sm'
-          : 'rounded-tarjeta px-6 py-4 bg-ui-tarjeta border border-ui-borde shadow-sm'
+          ? 'timeline-grande timeline-grande--compacto rounded-tarjeta px-4 sm:px-5 py-2.5 bg-ui-tarjeta border border-ui-borde shadow-sm'
+          : 'timeline-grande rounded-tarjeta px-4 sm:px-6 py-3.5 bg-ui-tarjeta border border-ui-borde shadow-sm'
         : 'rounded-control px-3.5 py-2.5 bg-ui-timeline'
   "
 >
@@ -24,10 +24,10 @@
   </div>
 
   <div
-    class="relative mx-1 rounded-full"
+    class="timeline-pista relative mx-1 rounded-full"
     [class]="
       (oscuro() ? 'bg-tv-borde' : 'bg-timeline-pista') +
-      (grande() ? (compacto() ? ' h-2 my-2' : ' h-2.5 my-3') : ' h-1.5 my-2.5')
+      (grande() ? (compacto() ? ' h-2 my-2' : ' h-2.5 my-2.5') : ' h-1.5 my-2.5')
     "
     aria-hidden="true"
   >
@@ -50,10 +50,10 @@
   </div>
 
   <div
-    class="flex items-center justify-between"
+    class="flex items-center justify-between flex-wrap gap-x-3 gap-y-1"
     [class]="
       (oscuro() ? 'text-tv-textoSuave' : 'text-ui-textoSuave') +
-      (grande() ? (compacto() ? ' text-xs lg:text-sm font-semibold' : ' text-sm lg:text-base font-semibold') : ' text-xs')
+      (grande() ? (compacto() ? ' text-xs lg:text-sm font-semibold' : ' text-xs sm:text-sm lg:text-base font-semibold') : ' text-xs')
     "
   >
     <span>Inicio · {{ inicioTexto() }}</span>

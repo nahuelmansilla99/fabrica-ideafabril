@@ -242,10 +242,14 @@ describe('EntregaPantallaCompletaComponent', () => {
     const comp = fixture.componentInstance;
     expect(comp.modoDenso()).toBe(true);
     expect(comp.claseContenedorProductos()).toContain('flex-col');
+    expect(comp.claseContenedorProductos()).toContain('min-h-full');
+    expect(comp.claseContenedorProductos()).not.toContain('lg:h-full');
     expect(comp.claseContenedorProductos()).not.toContain('grid-cols-2');
-    expect(comp.claseTarjetaProducto()).toContain('lg:flex-1');
 
     const el = fixture.nativeElement as HTMLElement;
+    const tarjetas = Array.from(el.querySelectorAll('app-entrega-producto-card'));
+    expect(tarjetas).toHaveLength(5);
+    expect(tarjetas.every((t) => t.className.includes('shrink-0'))).toBe(true);
     const toast = el.querySelector('[role="status"]') as HTMLElement | null;
     expect(toast).not.toBeNull();
     expect(toast?.className).toContain('fixed');

@@ -14,21 +14,24 @@ import {
   PedidoResumenDto,
   VistaPlantaDto,
 } from '../../../core/models/api.models';
-import { BarraProgresoComponent } from '../barra-progreso/barra-progreso.component';
-import { TimelinePedidoComponent } from '../timeline-pedido/timeline-pedido.component';
 import { formatFechaCorta, formatNumero } from '../../utils/formato.util';
+import {
+  EntregaProductoCardComponent,
+  ResumenBultos,
+  calcularBultosItem,
+  calcularPorcentajeHoyItem,
+  calcularPorcentajeObjetivoHoy,
+  formatearBultosCantidad,
+  formatearBultosHoy,
+} from '../entrega-producto-card/entrega-producto-card.component';
+import { TimelinePedidoComponent } from '../timeline-pedido/timeline-pedido.component';
 
-export interface ResumenBultos {
-  etiqueta: string;
-  completos: number;
-  sueltas: number;
-  unidadesPorBulto: number;
-}
+export type { ResumenBultos };
 
 @Component({
   selector: 'app-entrega-pantalla-completa',
   standalone: true,
-  imports: [RouterLink, BarraProgresoComponent, TimelinePedidoComponent],
+  imports: [RouterLink, EntregaProductoCardComponent, TimelinePedidoComponent],
   templateUrl: './entrega-pantalla-completa.component.html',
   styleUrl: './entrega-pantalla-completa.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -128,52 +131,38 @@ export class EntregaPantallaCompletaComponent implements OnDestroy {
       (this.tieneAlgunAvanceHoy() ? 1 : 0) +
       (this.tieneAlgunObjetivoHoy() ? 1 : 0);
 
-    const gap = this.cantidadItems() >= 5 ? 'gap-2' : this.cantidadItems() === 4 ? 'gap-2.5' : 'gap-3.5';
+    const gap =
+      this.cantidadItems() >= 5
+        ? 'gap-2'
+        : this.cantidadItems() === 4
+          ? 'gap-2.5'
+          : 'gap-2.5 lg:gap-3';
     switch (columnas) {
       case 5:
-        return `grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 ${gap}`;
+        return `grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 ${gap}`;
       case 4:
-        return `grid grid-cols-2 lg:grid-cols-4 ${gap}`;
+        return `grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 ${gap}`;
       case 3:
         return `grid grid-cols-1 sm:grid-cols-3 ${gap}`;
       default:
-        return `grid grid-cols-2 ${gap}`;
+        return `grid grid-cols-1 sm:grid-cols-2 ${gap}`;
     }
   });
 
   readonly claseLayoutPrincipal = computed(() =>
     this.modoDenso()
-      ? 'flex-1 min-h-0 flex flex-col px-6 lg:px-10 py-3 gap-2.5'
-      : 'flex-1 min-h-0 flex flex-col px-6 lg:px-10 py-5 gap-4',
+      ? 'visor-layout visor-layout--denso flex-1 min-h-0 flex flex-col'
+      : 'visor-layout flex-1 min-h-0 flex flex-col',
   );
 
-  // Siempre lista vertical (uno debajo del otro), equilibrada en 1-2 ítems y compacta en 3+
+  // Siempre lista vertical (uno debajo del otro) con min-h-full para evitar compresión y permitir scroll limpio
   readonly claseContenedorProductos = computed(() => {
     const n = this.cantidadItems();
-    if (n <= 2) return 'flex flex-col gap-5 lg:h-full lg:justify-center';
-    if (n === 3) return 'flex flex-col gap-3.5 lg:h-full';
-    if (n === 4) return 'flex flex-col gap-2.5 lg:h-full';
-    return 'flex flex-col gap-2 lg:h-full';
+    if (n <= 2) return 'flex flex-col gap-4 lg:gap-5 min-h-full justify-center';
+    if (n === 3) return 'flex flex-col gap-2.5 lg:gap-3 min-h-full';
+    if (n === 4) return 'flex flex-col gap-2.5 min-h-full';
+    return 'flex flex-col gap-2 min-h-full';
   });
-
-  readonly claseTarjetaProducto = computed(() => {
-    const n = this.cantidadItems();
-    if (n === 1) return 'px-7 lg:px-9 py-7 lg:py-8 gap-6 lg:flex-1 lg:max-h-[340px]';
-    if (n === 2) return 'px-7 lg:px-8 py-6 lg:py-7 gap-5 lg:flex-1 lg:max-h-[285px]';
-    if (n === 3) return 'px-6 py-4 gap-3 lg:flex-1 min-h-0';
-    if (n === 4) return 'px-5 py-3 gap-2 lg:flex-1 min-h-0';
-    return 'px-4 lg:px-5 py-2 gap-1.5 lg:flex-1 min-h-0';
-  });
-
-  readonly claseCajaMetrica = computed(() => {
-    const n = this.cantidadItems();
-    if (n <= 2) return 'px-4 py-3';
-    if (n === 3) return 'px-3.5 py-2.5';
-    if (n === 4) return 'px-3 py-1.5';
-    return 'px-2.5 py-1';
-  });
-
-  readonly mostrarDetalleSecundario = computed(() => this.cantidadItems() <= 4);
 
   readonly plazoHero = computed(() => {
     const p = this.pedidoActual();
@@ -216,127 +205,23 @@ export class EntregaPantallaCompletaComponent implements OnDestroy {
     };
   });
 
-  readonly alturaBarra = computed<'sm' | 'md' | 'lg' | 'xl'>(() => {
-    const n = this.cantidadItems();
-    if (n <= 2) return 'xl';
-    if (n === 3) return 'lg';
-    if (n === 4) return 'md';
-    return 'sm';
-  });
-
-  readonly claseTituloProducto = computed(() => {
-    const n = this.cantidadItems();
-    if (n <= 2) return 'text-2xl lg:text-3xl font-extrabold uppercase tracking-wide text-marca-acento leading-tight';
-    if (n === 3) return 'text-xl lg:text-2xl font-extrabold uppercase tracking-wide text-marca-acento leading-tight';
-    if (n === 4) return 'text-lg lg:text-xl font-extrabold uppercase tracking-wide text-marca-acento leading-tight';
-    return 'text-sm lg:text-base font-extrabold uppercase tracking-wide text-marca-acento leading-tight';
-  });
-
-  readonly claseValorMetrica = computed(() => {
-    const n = this.cantidadItems();
-    if (n === 1) return 'text-3xl lg:text-5xl font-black tabular-nums leading-none';
-    if (n === 2) return 'text-3xl lg:text-4xl font-black tabular-nums leading-none';
-    if (n === 3) return 'text-2xl lg:text-3xl font-black tabular-nums leading-none';
-    if (n === 4) return 'text-lg lg:text-xl font-black tabular-nums leading-none';
-    return 'text-base lg:text-lg font-black tabular-nums leading-none';
-  });
-
-  readonly claseUnidadValor = computed(() =>
-    this.cantidadItems() <= 2
-      ? 'text-sm lg:text-base font-bold'
-      : 'text-xs font-semibold',
-  );
-
-  readonly claseBotonCarga = computed(() => {
-    const n = this.cantidadItems();
-    if (n >= 5) {
-      return 'px-3.5 py-1.5 rounded-control bg-marca-acento hover:bg-marca-acentoHover text-white font-bold text-xs shadow-sm transition active:scale-[0.98] whitespace-nowrap shrink-0';
-    }
-    if (n === 4) {
-      return 'px-4 py-2 rounded-control bg-marca-acento hover:bg-marca-acentoHover text-white font-bold text-xs lg:text-sm shadow-sm transition active:scale-[0.98] whitespace-nowrap shrink-0';
-    }
-    return 'px-6 py-3 rounded-control bg-marca-acento hover:bg-marca-acentoHover text-white font-bold text-sm lg:text-base shadow-sm transition active:scale-[0.98] whitespace-nowrap shrink-0';
-  });
-
-  readonly clasePorcentajeBarra = computed(() => {
-    const n = this.cantidadItems();
-    if (n >= 5) return 'text-sm lg:text-base font-black text-marca-acento w-10 text-right leading-none';
-    if (n === 4) return 'text-lg lg:text-xl font-black text-marca-acento w-12 text-right leading-none';
-    return 'text-2xl lg:text-3xl font-black text-marca-acento w-16 text-right leading-none';
-  });
-
   calcularBultos(item: PedidoItemResumen): ResumenBultos | null {
-    const uPorBulto = item.unidadesPorBulto;
-    if (!uPorBulto || uPorBulto <= 0) return null;
-
-    if (item.pendienteFabricar > 0) {
-      return {
-        etiqueta: 'Bultos pendientes',
-        completos: Math.floor(item.pendienteFabricar / uPorBulto),
-        sueltas: item.pendienteFabricar % uPorBulto,
-        unidadesPorBulto: uPorBulto,
-      };
-    }
-
-    return {
-      etiqueta: 'Bultos hechos',
-      completos: Math.floor(item.fabricado / uPorBulto),
-      sueltas: item.fabricado % uPorBulto,
-      unidadesPorBulto: uPorBulto,
-    };
+    return calcularBultosItem(item);
   }
 
   formatearBultosCantidad(cantidad: number, unidadesPorBulto: number | null): string | null {
-    if (!unidadesPorBulto || unidadesPorBulto <= 0) return null;
-    const completos = Math.floor(cantidad / unidadesPorBulto);
-    const sueltas = cantidad % unidadesPorBulto;
-    if (completos > 0) {
-      const etiqueta = completos === 1 ? 'bulto' : 'bultos';
-      return sueltas > 0
-        ? `${formatNumero(completos)} ${etiqueta} + ${formatNumero(sueltas)} u.`
-        : `${formatNumero(completos)} ${etiqueta}`;
-    }
-    return `${formatNumero(sueltas)} u.`;
+    return formatearBultosCantidad(cantidad, unidadesPorBulto);
   }
 
   formatearBultosHoy(cantidad: number, unidadesPorBulto: number | null): string | null {
-    if (!unidadesPorBulto || unidadesPorBulto <= 0 || cantidad <= 0) return null;
-    const completos = Math.floor(cantidad / unidadesPorBulto);
-    const sueltas = cantidad % unidadesPorBulto;
-    if (completos > 0) {
-      const etiqueta = completos === 1 ? 'bulto' : 'bultos';
-      return sueltas > 0
-        ? `${formatNumero(completos)} ${etiqueta} + ${formatNumero(sueltas)} u.`
-        : `${formatNumero(completos)} ${etiqueta}`;
-    }
-    return '0 bultos';
+    return formatearBultosHoy(cantidad, unidadesPorBulto);
   }
 
   porcentajeObjetivoHoy(obj: ObjetivoHoyItemDto): number {
-    if (obj.cantidadObjetivo <= 0) return 0;
-    return Math.min(100, Math.round((obj.fabricadoHoy / obj.cantidadObjetivo) * 100));
+    return calcularPorcentajeObjetivoHoy(obj);
   }
 
   calcularPorcentajeHoy(item: PedidoItemResumen): { visual: number; etiqueta: string | null } {
-    if (item.fabricadoHoy <= 0 || item.cantidadPedida <= 0 || item.porcentajeFabricado <= 0) {
-      return { visual: 0, etiqueta: null };
-    }
-    const fabricadoEfectivo = Math.min(item.fabricado, item.cantidadPedida);
-    const previoReal = Math.max(0, item.fabricado - item.fabricadoHoy);
-    const previoEfectivo = Math.min(previoReal, item.cantidadPedida);
-    const hoyEfectivo = Math.max(0, fabricadoEfectivo - previoEfectivo);
-    if (hoyEfectivo <= 0) {
-      return { visual: 0, etiqueta: null };
-    }
-
-    const pctExacto = (hoyEfectivo / item.cantidadPedida) * 100;
-    const pctVisual =
-      previoEfectivo === 0
-        ? item.porcentajeFabricado
-        : Math.min(item.porcentajeFabricado, Math.max(0.8, pctExacto));
-    const pctRedondeado = Math.round(pctExacto);
-    const etiqueta = pctRedondeado >= 1 ? `+${pctRedondeado}% hoy` : '+<1% hoy';
-
-    return { visual: pctVisual, etiqueta };
+    return calcularPorcentajeHoyItem(item);
   }
 }

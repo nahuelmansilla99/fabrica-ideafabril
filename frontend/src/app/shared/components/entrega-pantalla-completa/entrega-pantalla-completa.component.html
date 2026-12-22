@@ -1,25 +1,27 @@
-<div class="min-h-screen lg:h-screen w-full bg-ui-fondo text-ui-texto flex flex-col lg:overflow-hidden">
+<div class="visor-shell w-full bg-ui-fondo text-ui-texto flex flex-col">
   <!-- Único header de marca -->
-  <header class="bg-marca-primario text-white px-6 lg:px-10 py-3 flex items-center justify-between gap-4 shadow-sm shrink-0">
-    <div class="flex items-center gap-4 min-w-0">
-      <div class="font-black tracking-[0.14em] text-xl lg:text-2xl leading-none truncate">
+  <header class="visor-header bg-marca-primario text-white px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3 shadow-sm shrink-0">
+    <div class="flex items-center gap-2.5 sm:gap-4 min-w-0 flex-wrap">
+      <div class="visor-brand font-black tracking-[0.12em] text-base sm:text-xl lg:text-2xl leading-none truncate">
         {{ tituloHeader() }}
       </div>
 
       @if (mostrarVolverOficina()) {
         <a
           routerLink="/"
-          class="shrink-0 px-3 py-1.5 rounded-control bg-white/15 hover:bg-white/25 text-xs lg:text-sm font-semibold transition"
+          class="shrink-0 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-control bg-white/15 hover:bg-white/25 text-xs sm:text-sm font-semibold transition whitespace-nowrap"
         >
           ← Volver a Oficina
         </a>
       }
     </div>
 
-    <div class="flex items-center gap-4 shrink-0">
+    <div class="flex items-center gap-3 sm:gap-4 shrink-0">
       <div class="text-right">
-        <div class="text-2xl lg:text-3xl font-black tabular-nums leading-none">{{ hora() }}</div>
-        <div class="text-xs text-white/85 capitalize mt-0.5">{{ fecha() }}</div>
+        <div class="visor-hora text-xl sm:text-2xl lg:text-3xl font-black tabular-nums leading-none">
+          {{ hora() }}
+        </div>
+        <div class="hidden sm:block text-xs text-white/85 capitalize mt-0.5">{{ fecha() }}</div>
       </div>
 
       @if (mostrarCerrarEstacion()) {
@@ -130,8 +132,8 @@
       </div>
     } @else if (!pedidoActual()) {
       <div class="flex-1 flex items-center justify-center p-6">
-        <div class="bg-ui-tarjeta border border-ui-borde rounded-tarjeta px-12 py-14 text-center space-y-2 max-w-2xl w-full shadow-sm">
-          <div class="text-2xl lg:text-3xl font-extrabold text-marca-acento">
+        <div class="bg-ui-tarjeta border border-ui-borde rounded-tarjeta px-8 sm:px-12 py-10 sm:py-14 text-center space-y-2 max-w-2xl w-full shadow-sm">
+          <div class="text-xl sm:text-2xl lg:text-3xl font-extrabold text-marca-acento">
             No hay pedidos abiertos en este momento
           </div>
           <p class="text-sm lg:text-base text-ui-textoSuave">
@@ -143,58 +145,58 @@
       @if (pedidoActual(); as pedido) {
         <div [class]="claseLayoutPrincipal()">
           <!-- Título del pedido directo sobre el fondo -->
-          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 shrink-0">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-4 shrink-0">
             <div class="min-w-0">
-              <div class="flex items-baseline gap-3 flex-wrap">
+              <div class="flex items-center gap-2.5 flex-wrap">
                 <h1
-                  class="font-black text-marca-acento tracking-tight leading-none truncate"
-                  [class]="modoDenso() ? 'text-2xl lg:text-3xl' : 'text-3xl lg:text-5xl'"
+                  class="visor-cliente font-black text-marca-acento tracking-tight leading-none truncate"
+                  [class]="modoDenso() ? 'text-2xl xl:text-3xl' : 'text-2xl sm:text-3xl xl:text-5xl'"
                 >
                   {{ pedido.cliente.nombre }}
                 </h1>
-                <span class="text-sm font-mono font-semibold text-ui-textoSuave">
+                <span class="px-2 py-0.5 rounded-control bg-ui-tarjeta border border-ui-borde text-xs sm:text-sm font-mono font-bold text-ui-textoSuave shrink-0">
                   {{ pedido.codigo }}
                 </span>
               </div>
 
               @if (pedido.observaciones && !modoDenso()) {
-                <p class="text-sm lg:text-base text-ui-textoSuave font-medium mt-1 truncate">
+                <p class="text-xs sm:text-sm text-ui-textoSuave font-medium mt-1 truncate">
                   {{ pedido.observaciones }}
                 </p>
               }
             </div>
 
-            <div class="flex items-center gap-4 lg:gap-6 flex-wrap shrink-0">
+            <div class="flex items-center gap-3 sm:gap-4 lg:gap-5 flex-wrap shrink-0">
               @if (plazoHero(); as plazo) {
                 <div
-                  class="rounded-control flex items-baseline gap-2"
-                  [class]="plazo.clase + (modoDenso() ? ' px-3.5 py-1.5' : ' px-4 py-2')"
+                  class="visor-plazo-pill rounded-control flex items-baseline gap-1.5 sm:gap-2"
+                  [class]="plazo.clase + (modoDenso() ? ' px-3 py-1' : ' px-3.5 py-1.5')"
                 >
                   <span
-                    class="font-black tracking-tight leading-none"
-                    [class]="modoDenso() ? 'text-base lg:text-lg' : 'text-lg lg:text-2xl'"
+                    class="visor-plazo-texto font-black tracking-tight leading-none"
+                    [class]="modoDenso() ? 'text-sm lg:text-base' : 'text-base lg:text-xl'"
                   >
                     {{ plazo.texto }}
                   </span>
                   <span
                     class="font-semibold capitalize"
-                    [class]="plazo.claseFecha + (modoDenso() ? ' text-xs lg:text-sm' : ' text-sm lg:text-base')"
+                    [class]="plazo.claseFecha + (modoDenso() ? ' text-xs' : ' text-xs sm:text-sm')"
                   >
                     · {{ formatFecha(pedido.fechaEntrega) }}
                   </span>
                 </div>
               }
 
-              <div class="flex items-baseline gap-2 pl-4 border-l border-ui-bordeFuerte/60 tabular-nums">
+              <div class="flex items-baseline gap-2 sm:pl-4 sm:border-l sm:border-ui-bordeFuerte/60 tabular-nums">
                 <span
-                  class="font-black text-marca-acento leading-none"
-                  [class]="modoDenso() ? 'text-2xl lg:text-3xl' : 'text-3xl lg:text-4xl'"
+                  class="visor-progreso-pct font-black text-marca-acento leading-none"
+                  [class]="modoDenso() ? 'text-2xl lg:text-3xl' : 'text-2xl sm:text-3xl xl:text-4xl'"
                 >
                   {{ pedido.resumen.porcentajeFabricado }}%
                 </span>
                 <span
                   class="font-semibold text-ui-textoSuave"
-                  [class]="modoDenso() ? 'text-xs lg:text-sm' : 'text-sm lg:text-base'"
+                  [class]="modoDenso() ? 'text-xs lg:text-sm' : 'text-xs sm:text-sm lg:text-base'"
                 >
                   {{ formatNum(pedido.resumen.totalFabricado) }} / {{ formatNum(pedido.resumen.totalPedido) }}
                 </span>
@@ -202,375 +204,20 @@
             </div>
           </div>
 
-          <!-- Lista vertical de cards (compacta para entrar sin scroll; overflow-y-auto de respaldo solo si hubiera 7+ extremos) -->
-          <div class="flex-1 min-h-0 overflow-y-auto">
+          <!-- Lista vertical de cards (nunca se comprimen; scroll interno limpio solo si excede la altura disponible) -->
+          <div class="visor-lista flex-1 min-h-0">
             <div [class]="claseContenedorProductos()">
               @for (item of itemsOrdenados(); track item.id) {
-                @let bultos = calcularBultos(item);
-                @let pctHoy = calcularPorcentajeHoy(item);
-                @let bultosHoy = formatearBultosHoy(item.fabricadoHoy, item.unidadesPorBulto);
-                @let bultosFabricados = formatearBultosHoy(item.fabricado, item.unidadesPorBulto);
-
-                <section
-                  class="bg-ui-tarjeta rounded-tarjeta border border-ui-borde shadow-sm flex flex-col justify-between transition"
-                  [class]="claseTarjetaProducto()"
-                  [class.opacity-75]="item.pendienteFabricar === 0"
-                >
-                  <!-- Fila 1: Nombre de la tapa + botón Cargar avance -->
-                  <div class="flex items-center justify-between gap-3">
-                    <div class="flex items-baseline gap-2.5 min-w-0 flex-wrap">
-                      <h2 [class]="claseTituloProducto()">
-                        {{ item.productoNombre }}
-                      </h2>
-                      @if (item.unidadesPorBulto) {
-                        <span
-                          class="text-ui-textoSuave font-medium tabular-nums"
-                          [class]="modoDenso() ? 'text-xs' : 'text-sm'"
-                        >
-                          {{ formatNum(item.unidadesPorBulto) }} u. por bulto
-                        </span>
-                      }
-                    </div>
-
-                    @if (permitirCargaAvance() && item.pendienteFabricar > 0) {
-                      <button
-                        type="button"
-                        (click)="cargarAvance.emit({ pedido, item })"
-                        [class]="claseBotonCarga()"
-                      >
-                        + Cargar avance
-                      </button>
-                    }
-                  </div>
-
-                  <!-- Fila 2: Recuadros KPI equitativos a todo el ancho y alineados entre tapas -->
-                  <div [class]="claseGrillaKpis()">
-                    <!-- Recuadro 1: Fabricado -->
-                    <div
-                      class="rounded-control border border-ui-borde bg-ui-sutil/70 flex flex-col justify-between"
-                      [class]="claseCajaMetrica()"
-                    >
-                      <div
-                        class="font-bold uppercase tracking-wider text-ui-textoSuave leading-none"
-                        [class]="modoDenso() ? 'text-[10px]' : 'text-xs'"
-                      >
-                        Fabricado
-                      </div>
-                      <div
-                        class="flex items-baseline gap-1.5 flex-wrap tabular-nums"
-                        [class]="modoDenso() ? 'mt-1' : 'mt-1.5'"
-                      >
-                        <span [class]="claseValorMetrica()" class="text-marca-acento">
-                          {{ formatNum(item.fabricado) }}
-                        </span>
-                        <span [class]="claseUnidadValor()" class="text-ui-textoSuave">
-                          / {{ formatNum(item.cantidadPedida) }}
-                        </span>
-                      </div>
-                      @if (mostrarDetalleSecundario()) {
-                        <div class="text-xs font-semibold text-ui-textoSuave tabular-nums mt-1.5">
-                          @if (bultosFabricados) {
-                            {{ bultosFabricados }}
-                          } @else {
-                            {{ item.porcentajeFabricado }}% del total
-                          }
-                        </div>
-                      }
-                    </div>
-
-                    <!-- Recuadro 2: Faltan -->
-                    <div
-                      class="rounded-control border border-ui-borde bg-ui-sutil/70 flex flex-col justify-between"
-                      [class]="claseCajaMetrica()"
-                    >
-                      <div
-                        class="font-bold uppercase tracking-wider text-ui-textoSuave leading-none"
-                        [class]="modoDenso() ? 'text-[10px]' : 'text-xs'"
-                      >
-                        Faltan
-                      </div>
-                      <div [class]="modoDenso() ? 'mt-1' : 'mt-1.5'">
-                        @if (item.pendienteFabricar > 0) {
-                          <div [class]="claseValorMetrica()" class="text-marca-primario">
-                            {{ formatNum(item.pendienteFabricar) }}
-                          </div>
-                        } @else {
-                          <div
-                            class="font-extrabold text-estado-exito leading-none"
-                            [class]="modoDenso() ? 'text-base' : 'text-xl lg:text-2xl'"
-                          >
-                            ✓ Completo
-                          </div>
-                        }
-                      </div>
-                      @if (mostrarDetalleSecundario()) {
-                        <div class="text-xs font-semibold text-ui-textoSuave tabular-nums mt-1.5">
-                          @if (item.pendienteFabricar > 0) {
-                            Resta {{ 100 - item.porcentajeFabricado }}% del pedido
-                          } @else {
-                            Producción terminada
-                          }
-                        </div>
-                      }
-                    </div>
-
-                    <!-- Recuadro 3: Bultos pendientes / hechos -->
-                    @if (tieneAlgunBulto()) {
-                      <div
-                        class="rounded-control border border-ui-borde bg-ui-sutil/70 flex flex-col justify-between"
-                        [class]="claseCajaMetrica()"
-                      >
-                        <div
-                          class="font-bold uppercase tracking-wider text-ui-textoSuave leading-none"
-                          [class]="modoDenso() ? 'text-[10px]' : 'text-xs'"
-                        >
-                          {{ bultos?.etiqueta ?? 'Bultos' }}
-                        </div>
-                        @if (bultos) {
-                          <div
-                            class="flex items-baseline gap-1.5 flex-wrap tabular-nums"
-                            [class]="modoDenso() ? 'mt-1' : 'mt-1.5'"
-                          >
-                            @if (bultos.completos > 0) {
-                              <span [class]="claseValorMetrica()" class="text-marca-acento">
-                                {{ formatNum(bultos.completos) }}
-                              </span>
-                              <span [class]="claseUnidadValor()" class="text-ui-textoSuave">
-                                {{ bultos.completos === 1 ? 'bulto' : 'bultos' }}
-                                @if (!mostrarDetalleSecundario() && bultos.sueltas > 0) {
-                                  + {{ formatNum(bultos.sueltas) }} u.
-                                }
-                              </span>
-                            } @else {
-                              <span [class]="claseValorMetrica()" class="text-marca-acento">
-                                {{ formatNum(bultos.sueltas) }}
-                              </span>
-                              <span [class]="claseUnidadValor()" class="text-ui-textoSuave">u.</span>
-                            }
-                          </div>
-                          @if (mostrarDetalleSecundario()) {
-                            <div class="text-xs font-semibold text-ui-textoSuave tabular-nums mt-1.5">
-                              @if (bultos.completos > 0 && bultos.sueltas > 0) {
-                                + {{ formatNum(bultos.sueltas) }} u. sueltas
-                              } @else if (bultos.completos > 0) {
-                                Bultos exactos
-                              } @else {
-                                Menos de 1 bulto
-                              }
-                            </div>
-                          }
-                        } @else {
-                          <div
-                            [class]="claseValorMetrica()"
-                            class="text-ui-bordeFuerte"
-                            [class.mt-1]="modoDenso()"
-                            [class.mt-1.5]="!modoDenso()"
-                          >
-                            —
-                          </div>
-                          @if (mostrarDetalleSecundario()) {
-                            <div class="text-xs font-semibold text-ui-textoSuave mt-1.5">Sin configurar</div>
-                          }
-                        }
-                      </div>
-                    }
-
-                    <!-- Recuadro 4: Hecho hoy (unidades + bultos) -->
-                    @if (tieneAlgunAvanceHoy()) {
-                      <div
-                        class="rounded-control border flex flex-col justify-between"
-                        [class]="
-                          claseCajaMetrica() +
-                          ' ' +
-                          (item.fabricadoHoy > 0
-                            ? 'border-progreso-hoy/35 bg-progreso-hoySuave/45'
-                            : 'border-ui-borde bg-ui-sutil/50')
-                        "
-                      >
-                        <div
-                          class="flex items-center gap-1.5 font-bold uppercase tracking-wider leading-none"
-                          [class]="
-                            (item.fabricadoHoy > 0 ? 'text-progreso-hoyTexto' : 'text-ui-textoSuave') +
-                            (modoDenso() ? ' text-[10px]' : ' text-xs')
-                          "
-                        >
-                          @if (item.fabricadoHoy > 0) {
-                            <span
-                              class="rounded-full bg-progreso-hoy shrink-0"
-                              [class]="modoDenso() ? 'w-1.5 h-1.5' : 'w-2 h-2'"
-                              aria-hidden="true"
-                            ></span>
-                          }
-                          <span>Hecho hoy</span>
-                        </div>
-                        @if (item.fabricadoHoy > 0) {
-                          <div
-                            class="flex items-baseline gap-1.5 flex-wrap tabular-nums"
-                            [class]="modoDenso() ? 'mt-1' : 'mt-1.5'"
-                          >
-                            <span [class]="claseValorMetrica()" class="text-progreso-hoyTexto">
-                              +{{ formatNum(item.fabricadoHoy) }}
-                            </span>
-                            @if (!mostrarDetalleSecundario() && bultosHoy) {
-                              <span class="text-xs font-bold text-progreso-hoyTexto/85">
-                                · {{ bultosHoy }}
-                              </span>
-                            }
-                          </div>
-                          @if (mostrarDetalleSecundario()) {
-                            <div class="text-xs font-bold text-progreso-hoyTexto/90 tabular-nums mt-1.5">
-                              @if (bultosHoy) {
-                                {{ bultosHoy }}
-                              } @else {
-                                Cargadas hoy
-                              }
-                            </div>
-                          }
-                        } @else {
-                          <div
-                            [class]="claseValorMetrica()"
-                            class="text-ui-bordeFuerte"
-                            [class.mt-1]="modoDenso()"
-                            [class.mt-1.5]="!modoDenso()"
-                          >
-                            0
-                          </div>
-                          @if (mostrarDetalleSecundario()) {
-                            <div class="text-xs font-semibold text-ui-textoSuave mt-1.5">Sin carga hoy</div>
-                          }
-                        }
-                      </div>
-                    }
-
-                    <!-- Recuadro 5: Objetivo hoy con mini barra de progreso -->
-                    @if (tieneAlgunObjetivoHoy()) {
-                      @if (item.objetivoHoy; as obj) {
-                        @let pctObj = porcentajeObjetivoHoy(obj);
-                        @let bultosObjTotal = formatearBultosCantidad(obj.cantidadObjetivo, item.unidadesPorBulto);
-                        @let bultosObjFaltante = formatearBultosCantidad(obj.faltanteHoy, item.unidadesPorBulto);
-                        <div
-                          class="rounded-control border flex flex-col justify-between"
-                          [class]="
-                            claseCajaMetrica() +
-                            ' ' +
-                            (obj.cumplido
-                              ? 'border-estado-exito/35 bg-estado-exitoSuave/45'
-                              : 'border-estado-aviso/35 bg-estado-avisoSuave/40')
-                          "
-                        >
-                          <div
-                            class="flex items-center justify-between gap-2 font-bold uppercase tracking-wider leading-none"
-                            [class]="modoDenso() ? 'text-[10px]' : 'text-xs'"
-                          >
-                            <span [class]="obj.cumplido ? 'text-estado-exito' : 'text-estado-aviso'">
-                              {{ obj.cumplido ? 'Objetivo hoy · ✓' : 'Objetivo hoy' }}
-                            </span>
-                            <span
-                              class="tabular-nums"
-                              [class]="obj.cumplido ? 'text-estado-exito' : 'text-estado-aviso'"
-                            >
-                              {{ pctObj }}%
-                            </span>
-                          </div>
-
-                          <div
-                            class="flex items-baseline gap-1.5 flex-wrap tabular-nums"
-                            [class]="modoDenso() ? 'mt-1' : 'mt-1.5'"
-                          >
-                            <span
-                              [class]="claseValorMetrica()"
-                              [class.text-estado-exito]="obj.cumplido"
-                              [class.text-estado-aviso]="!obj.cumplido"
-                            >
-                              {{ formatNum(obj.fabricadoHoy) }}
-                            </span>
-                            <span [class]="claseUnidadValor()" class="text-ui-textoSuave">
-                              / {{ formatNum(obj.cantidadObjetivo) }}
-                            </span>
-                          </div>
-
-                          <!-- Mini barra de progreso del objetivo de hoy -->
-                          <div
-                            class="w-full rounded-full overflow-hidden"
-                            [class]="
-                              (obj.cumplido ? 'bg-estado-exito/20' : 'bg-estado-aviso/20') +
-                              (modoDenso() ? ' h-1 mt-1' : ' h-1.5 mt-2')
-                            "
-                            aria-hidden="true"
-                          >
-                            <div
-                              class="h-full rounded-full transition-all duration-300"
-                              [class]="obj.cumplido ? 'bg-estado-exito' : 'bg-estado-aviso'"
-                              [style.width.%]="pctObj"
-                            ></div>
-                          </div>
-
-                          @if (mostrarDetalleSecundario() && bultosObjTotal) {
-                            <div
-                              class="text-xs font-bold tabular-nums mt-1.5"
-                              [class]="obj.cumplido ? 'text-estado-exito' : 'text-estado-aviso'"
-                            >
-                              @if (obj.cumplido) {
-                                Cumplido · {{ bultosObjTotal }}
-                              } @else if (obj.fabricadoHoy > 0 && bultosObjFaltante) {
-                                Faltan {{ bultosObjFaltante }}
-                              } @else {
-                                {{ bultosObjTotal }}
-                              }
-                            </div>
-                          }
-                        </div>
-                      } @else {
-                        <div
-                          class="rounded-control border border-ui-borde bg-ui-sutil/50 flex flex-col justify-between"
-                          [class]="claseCajaMetrica()"
-                        >
-                          <div
-                            class="font-bold uppercase tracking-wider text-ui-textoSuave leading-none"
-                            [class]="modoDenso() ? 'text-[10px]' : 'text-xs'"
-                          >
-                            Objetivo hoy
-                          </div>
-                          <div
-                            [class]="claseValorMetrica()"
-                            class="text-ui-bordeFuerte"
-                            [class.mt-1]="modoDenso()"
-                            [class.mt-1.5]="!modoDenso()"
-                          >
-                            —
-                          </div>
-                          @if (mostrarDetalleSecundario()) {
-                            <div class="text-xs font-semibold text-ui-textoSuave mt-1.5">Sin objetivo</div>
-                          }
-                        </div>
-                      }
-                    }
-                  </div>
-
-                  <!-- Fila 3: Barra de progreso bicolor + porcentaje -->
-                  <div class="flex items-center gap-3">
-                    <div class="flex-1">
-                      <app-barra-progreso
-                        [porcentajeFabricado]="item.porcentajeFabricado"
-                        [porcentajeHoy]="pctHoy.visual"
-                        [altura]="alturaBarra()"
-                      />
-                    </div>
-                    <div class="flex items-baseline justify-end gap-2 shrink-0 tabular-nums">
-                      @if (pctHoy.etiqueta) {
-                        <span
-                          class="font-bold text-progreso-hoyTexto whitespace-nowrap leading-none"
-                          [class]="modoDenso() ? 'text-xs' : 'text-sm'"
-                        >
-                          {{ pctHoy.etiqueta }}
-                        </span>
-                      }
-                      <span [class]="clasePorcentajeBarra()">
-                        {{ item.porcentajeFabricado }}%
-                      </span>
-                    </div>
-                  </div>
-                </section>
+                <app-entrega-producto-card
+                  [item]="item"
+                  [cantidadItems]="cantidadItems()"
+                  [permitirCargaAvance]="permitirCargaAvance()"
+                  [tieneAlgunBulto]="tieneAlgunBulto()"
+                  [tieneAlgunAvanceHoy]="tieneAlgunAvanceHoy()"
+                  [tieneAlgunObjetivoHoy]="tieneAlgunObjetivoHoy()"
+                  [claseGrillaKpis]="claseGrillaKpis()"
+                  (cargarAvance)="cargarAvance.emit({ pedido, item: $event })"
+                />
               }
             </div>
           </div>
