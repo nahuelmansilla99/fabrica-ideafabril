@@ -70,6 +70,9 @@ export class RolesService {
     dto: CrearRolDto,
     solicitante?: Pick<UsuarioSesion, 'rolId' | 'permisos'>,
   ): Promise<Rol> {
+    if (solicitante && !tieneAccesoSistemaCompleto(solicitante.permisos ?? [])) {
+      throw new ForbiddenException('Solo SYSADMIN puede crear roles.');
+    }
     const nombre = dto.nombre.trim().toUpperCase();
     const existente = await this.rolRepo.findOne({ where: { nombre } });
     if (existente) {

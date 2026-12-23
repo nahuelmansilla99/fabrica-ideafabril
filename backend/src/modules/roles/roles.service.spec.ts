@@ -88,7 +88,7 @@ describe('RolesService (RBAC puro por permisos)', () => {
     );
   });
 
-  it('marca editable=false para ADMIN y SYSADMIN cuando lista un ADMIN, y asignableAUsuarios=true para ADMIN', async () => {
+  it('marca editable=false para todos los roles cuando lista un ADMIN, manteniendo asignableAUsuarios en roles no-sistema', async () => {
     const lista = await service.listar(true, solicitanteAdmin);
 
     const sys = lista.find((r) => r.id === rolSysadmin.id)!;
@@ -100,39 +100,46 @@ describe('RolesService (RBAC puro por permisos)', () => {
     expect(sys.asignableAUsuarios).toBe(false);
     expect(adm.editable).toBe(false);
     expect(adm.asignableAUsuarios).toBe(true);
-    expect(prod.editable).toBe(true);
-    expect(est.editable).toBe(true);
+    expect(prod.editable).toBe(false);
+    expect(prod.asignableAUsuarios).toBe(true);
+    expect(est.editable).toBe(false);
+    expect(est.asignableAUsuarios).toBe(true);
   });
 
-  it('marca permisos de Sistemas y GESTIONAR_ROLES como no asignables para un ADMIN', () => {
+  it('solo permite asignar permisos en roles a SYSADMIN y omite GESTIONAR_ROLES del catálogo', () => {
     const catalogoAdmin = service.obtenerCatalogoPermisos(solicitanteAdmin);
-    const noAsignables = catalogoAdmin
-      .filter((p) => !p.asignable)
-      .map((p) => p.codigo);
+    expect(catalogoAdmin.every((p) => !p.asignable)).toBe(true);
+    expect(catalogoAdmin.some((p) => p.codigo === PERMISOS.GESTIONAR_ROLES)).toBe(false);
 
-    expect(noAsignables).toEqual(
-      expect.arrayContaining([
-        PERMISOS.ADMINISTRAR_SISTEMA,
-        PERMISOS.ADMINISTRAR_TERMINALES,
-        PERMISOS.GESTIONAR_ESTADOS,
-        PERMISOS.GESTIONAR_ROLES,
-      ]),
-    );
-    expect(
-      catalogoAdmin.find((p) => p.codigo === PERMISOS.ACCESO_ESTACION_PLANTA)?.asignable,
-    ).toBe(true);
-    expect(
-      catalogoAdmin.find((p) => p.codigo === PERMISOS.REACTIVAR_REGISTROS)?.asignable,
-    ).toBe(true);
+    const catalogoSysadmin = service.obtenerCatalogoPermisos(solicitanteSysadmin);
+    expect(catalogoSysadmin.every((p) => p.asignable)).toBe(true);
+    expect(catalogoSysadmin.some((p) => p.codigo === PERMISOS.ADMINISTRAR_SISTEMA)).toBe(true);
   });
 
-  it('impide que un ADMIN modifique o desactive los roles ADMIN o SYSADMIN', async () => {
+  it('impide que un ADMIN cree, modifique o desactive cualquier rol', async () => {
+    rolRepo.findOne.mockResolvedValue(null);
+    await expect(
+      service.crear({ nombre: 'EXPEDICION', permisos: [PERMISOS.VER_TABLERO] }, solicitanteAdmin),
+    ).rejects.toThrow(ForbiddenException);
+    await expect(
+      service.crear({ nombre: 'VACIO', permisos: [] }, solicitanteAdmin),
+    ).rejects.toThrow(ForbiddenException);
+
+    rolRepo.findOne.mockResolvedValue({ ...rolProduccion });
+    await expect(
+      service.actualizar(
+        rolProduccion.id,
+        { permisos: [PERMISOS.CARGAR_AVANCES_PLANTA, PERMISOS.VER_TABLERO] },
+        solicitanteAdmin,
+      ),
+    ).rejects.toThrow(ForbiddenException);
+    await expect(
+      service.desactivar(rolProduccion.id, solicitanteAdmin),
+    ).rejects.toThrow(ForbiddenException);
+
     rolRepo.findOne.mockResolvedValue({ ...rolAdmin });
     await expect(
       service.actualizar(rolAdmin.id, { descripcion: 'Hack' }, solicitanteAdmin),
-    ).rejects.toThrow(ForbiddenException);
-    await expect(
-      service.desactivar(rolAdmin.id, solicitanteAdmin),
     ).rejects.toThrow(ForbiddenException);
 
     rolRepo.findOne.mockResolvedValue({ ...rolSysadmin });
@@ -141,38 +148,15 @@ describe('RolesService (RBAC puro por permisos)', () => {
     ).rejects.toThrow(ForbiddenException);
   });
 
-  it('permite que un ADMIN edite roles operativos pero rechaza delegar permisos de Sistemas o GESTIONAR_ROLES', async () => {
-    rolRepo.findOne.mockResolvedValue({ ...rolProduccion });
-
-    const actualizado = await service.actualizar(
-      rolProduccion.id,
-      { permisos: [PERMISOS.CARGAR_AVANCES_PLANTA, PERMISOS.VER_TABLERO] },
-      solicitanteAdmin,
-    );
-    expect(actualizado.permisos).toEqual([
-      PERMISOS.CARGAR_AVANCES_PLANTA,
-      PERMISOS.VER_TABLERO,
-    ]);
-
-    rolRepo.findOne.mockResolvedValue({ ...rolProduccion });
-    await expect(
-      service.actualizar(
-        rolProduccion.id,
-        { permisos: [PERMISOS.CARGAR_AVANCES_PLANTA, PERMISOS.ADMINISTRAR_SISTEMA] },
-        solicitanteAdmin,
-      ),
-    ).rejects.toThrow(ForbiddenException);
-
+  it('permite que SYSADMIN cree y edite roles pero impide dejar al sistema sin roles con ADMINISTRAR_SISTEMA', async () => {
     rolRepo.findOne.mockResolvedValue(null);
-    await expect(
-      service.crear(
-        { nombre: 'FALSO_ADMIN', permisos: [PERMISOS.GESTIONAR_ROLES] },
-        solicitanteAdmin,
-      ),
-    ).rejects.toThrow(ForbiddenException);
-  });
+    const creado = await service.crear(
+      { nombre: 'EXPEDICION', permisos: [PERMISOS.VER_TABLERO, PERMISOS.REGISTRAR_DESPACHOS] },
+      solicitanteSysadmin,
+    );
+    expect(creado.nombre).toBe('EXPEDICION');
+    expect(creado.permisos).toEqual([PERMISOS.VER_TABLERO, PERMISOS.REGISTRAR_DESPACHOS]);
 
-  it('permite que SYSADMIN edite ADMIN pero impide dejar al sistema sin roles con ADMINISTRAR_SISTEMA', async () => {
     rolRepo.findOne.mockResolvedValue({ ...rolAdmin });
     const editado = await service.actualizar(
       rolAdmin.id,
