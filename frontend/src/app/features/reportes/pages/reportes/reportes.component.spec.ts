@@ -69,5 +69,36 @@ describe('ReportesComponent', () => {
     await fixture.componentInstance.ngOnInit();
     expect(obtenerReporteSpy).toHaveBeenCalledTimes(1);
     expect(fixture.componentInstance.filtrosForm.controls.desde.value).toBeTruthy();
+    expect(fixture.componentInstance.error()).toBeNull();
+  });
+
+  it('muestra error y mantiene activos los filtros cuando falla la carga inicial', async () => {
+    obtenerReporteSpy.mockRejectedValueOnce({
+      error: { message: 'Error interno al calcular reporte' },
+    });
+    const fixture = TestBed.createComponent(ReportesComponent);
+    await fixture.componentInstance.ngOnInit();
+
+    expect(fixture.componentInstance.error()).toBe('Error interno al calcular reporte');
+    expect(fixture.componentInstance.cargando()).toBe(false);
+
+    fixture.componentInstance.aplicarRango(7);
+    await Promise.resolve();
+    expect(obtenerReporteSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('valida que la fecha desde no sea posterior a hasta sin llamar a la API', async () => {
+    const fixture = TestBed.createComponent(ReportesComponent);
+    await fixture.componentInstance.ngOnInit();
+    obtenerReporteSpy.mockClear();
+
+    fixture.componentInstance.filtrosForm.patchValue({
+      desde: '2026-12-20',
+      hasta: '2026-12-10',
+    });
+    await Promise.resolve();
+
+    expect(obtenerReporteSpy).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.error()).toContain('Desde');
   });
 });

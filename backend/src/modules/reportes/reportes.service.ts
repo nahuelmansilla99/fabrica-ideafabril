@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { ESTADOS_BASE, ZONA_HORARIA_ARGENTINA } from '../../common/constants/dominio.constants';
 import { fechaHoyArgentinaISO } from '../../common/utils/fechas.util';
@@ -49,6 +49,10 @@ export class ReportesService {
       .toISOString()
       .slice(0, 10);
     const desde = (filtros.desde ?? desdeDefault).slice(0, 10);
+
+    if (desde > hasta) {
+      throw new BadRequestException('La fecha "desde" no puede ser posterior a "hasta".');
+    }
 
     const tz = ZONA_HORARIA_ARGENTINA;
     const paramsComunes: Array<string | null> = [
@@ -123,28 +127,26 @@ export class ReportesService {
         FROM pedidos p
         INNER JOIN estados e ON e.id = p.estado_id
         WHERE p.activo = true
-          AND e.nombre != $6
-          AND ($4::uuid IS NULL OR p.cliente_id = $4::uuid)
+          AND e.nombre != $4
+          AND ($2::uuid IS NULL OR p.cliente_id = $2::uuid)
           AND (
-            $5::uuid IS NULL OR EXISTS (
+            $3::uuid IS NULL OR EXISTS (
               SELECT 1 FROM pedido_items pix
-              WHERE pix.pedido_id = p.id AND pix.producto_id = $5::uuid AND pix.activo = true
+              WHERE pix.pedido_id = p.id AND pix.producto_id = $3::uuid AND pix.activo = true
             )
           )
       )
       SELECT
-        COUNT(*) FILTER (WHERE estado_nombre = $7)::text AS total_despachados,
-        COUNT(*) FILTER (WHERE estado_nombre = $7 AND (ultima_fecha_despacho IS NULL OR ultima_fecha_despacho <= fecha_entrega))::text AS en_termino,
-        COUNT(*) FILTER (WHERE estado_nombre = $7 AND ultima_fecha_despacho > fecha_entrega)::text AS fuera_de_plazo,
-        COUNT(*) FILTER (WHERE estado_nombre != $7)::text AS abiertos_totales,
-        COUNT(*) FILTER (WHERE estado_nombre != $7 AND fecha_entrega < $8::date)::text AS abiertos_vencidos,
-        COUNT(*) FILTER (WHERE estado_nombre != $7 AND fecha_entrega >= $8::date AND fecha_entrega <= ($8::date + INTERVAL '2 days'))::text AS abiertos_en_riesgo
+        COUNT(*) FILTER (WHERE estado_nombre = $5)::text AS total_despachados,
+        COUNT(*) FILTER (WHERE estado_nombre = $5 AND (ultima_fecha_despacho IS NULL OR ultima_fecha_despacho <= fecha_entrega))::text AS en_termino,
+        COUNT(*) FILTER (WHERE estado_nombre = $5 AND ultima_fecha_despacho > fecha_entrega)::text AS fuera_de_plazo,
+        COUNT(*) FILTER (WHERE estado_nombre != $5)::text AS abiertos_totales,
+        COUNT(*) FILTER (WHERE estado_nombre != $5 AND fecha_entrega < $6::date)::text AS abiertos_vencidos,
+        COUNT(*) FILTER (WHERE estado_nombre != $5 AND fecha_entrega >= $6::date AND fecha_entrega <= ($6::date + INTERVAL '2 days'))::text AS abiertos_en_riesgo
       FROM pedidos_base
       `,
       [
         tz,
-        desde,
-        hasta,
         filtros.clienteId ?? null,
         filtros.productoId ?? null,
         ESTADOS_BASE.CANCELADO,
@@ -308,7 +310,7 @@ export class ReportesService {
     const resultado: string[] = [];
     let actual = Date.parse(`${desdeISO}T00:00:00Z`);
     const fin = Date.parse(`${hastaISO}T00:00:00Z`);
-    const maxDias = 180;
+    const maxDias = 366;
     let contador = 0;
 
     while (actual <= fin && contador < maxDias) {

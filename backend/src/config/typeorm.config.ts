@@ -22,6 +22,7 @@ import { EstacionesPlantaRevocables1734400000000 } from '../database/migrations/
 import { TokenVersionUsuarios1734500000000 } from '../database/migrations/1734500000000-TokenVersionUsuarios';
 import { AuditoriaYBloqueosAcceso1734600000000 } from '../database/migrations/1734600000000-AuditoriaYBloqueosAcceso';
 import { PermisosGranularesAdministracion1734700000000 } from '../database/migrations/1734700000000-PermisosGranularesAdministracion';
+import { RolesSoloSysadmin1734800000000 } from '../database/migrations/1734800000000-RolesSoloSysadmin';
 
 export const ENTIDADES = [
   Rol,
@@ -47,6 +48,7 @@ export const MIGRACIONES = [
   TokenVersionUsuarios1734500000000,
   AuditoriaYBloqueosAcceso1734600000000,
   PermisosGranularesAdministracion1734700000000,
+  RolesSoloSysadmin1734800000000,
 ];
 
 export function buildTypeOrmOptions(): DataSourceOptions {

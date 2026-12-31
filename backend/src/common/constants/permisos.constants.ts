@@ -9,6 +9,7 @@ export const PERMISOS = {
   GESTIONAR_CATALOGOS: 'GESTIONAR_CATALOGOS',
   ACCESO_ESTACION_PLANTA: 'ACCESO_ESTACION_PLANTA',
   GESTIONAR_USUARIOS: 'GESTIONAR_USUARIOS',
+  /** Conservado por compatibilidad con la migración histórica 1734700000000; la gestión de roles es exclusiva de SYSADMIN. */
   GESTIONAR_ROLES: 'GESTIONAR_ROLES',
   GESTIONAR_ESTADOS: 'GESTIONAR_ESTADOS',
   VER_AUDITORIA: 'VER_AUDITORIA',
@@ -89,12 +90,6 @@ export const CATALOGO_PERMISOS: DefinicionPermiso[] = [
     categoria: 'Administración',
   },
   {
-    codigo: PERMISOS.GESTIONAR_ROLES,
-    etiqueta: 'Gestionar roles y permisos',
-    descripcion: 'Crear y modificar roles operativos y sus permisos.',
-    categoria: 'Administración',
-  },
-  {
     codigo: PERMISOS.GESTIONAR_ESTADOS,
     etiqueta: 'Gestionar estados de pedidos',
     descripcion: 'Crear, editar y desactivar estados de pedidos en el motor.',
@@ -115,7 +110,7 @@ export const CATALOGO_PERMISOS: DefinicionPermiso[] = [
   {
     codigo: PERMISOS.ADMINISTRAR_SISTEMA,
     etiqueta: 'Administrar sistema (Sysadmin)',
-    descripcion: 'Acceso total de sistemas sobre todos los roles, usuarios y auditoría.',
+    descripcion: 'Acceso total de sistemas sobre roles y permisos, usuarios, estados, terminales y auditoría.',
     categoria: 'Sistemas',
   },
 ];
@@ -124,19 +119,14 @@ export const TODOS_LOS_PERMISOS: PermisoCodigo[] = CATALOGO_PERMISOS.map((p) => 
 
 export const PERMISOS_ADMINISTRACION: PermisoCodigo[] = [
   PERMISOS.GESTIONAR_USUARIOS,
-  PERMISOS.GESTIONAR_ROLES,
   PERMISOS.VER_AUDITORIA,
 ];
 
 export const PERMISOS_SISTEMAS: PermisoCodigo[] = [
+  PERMISOS.GESTIONAR_ROLES,
   PERMISOS.GESTIONAR_ESTADOS,
   PERMISOS.ADMINISTRAR_TERMINALES,
   PERMISOS.ADMINISTRAR_SISTEMA,
-];
-
-export const PERMISOS_NO_DELEGABLES_EN_ROLES: PermisoCodigo[] = [
-  ...PERMISOS_SISTEMAS,
-  PERMISOS.GESTIONAR_ROLES,
 ];
 
 export const PERMISOS_OFICINA: PermisoCodigo[] = [
@@ -163,7 +153,6 @@ export const PERMISOS_POR_ROL_BASE: Record<string, PermisoCodigo[]> = {
     PERMISOS.VER_REPORTES,
     PERMISOS.GESTIONAR_CATALOGOS,
     PERMISOS.GESTIONAR_USUARIOS,
-    PERMISOS.GESTIONAR_ROLES,
     PERMISOS.VER_AUDITORIA,
   ],
   PRODUCCION: [PERMISOS.CARGAR_AVANCES_PLANTA],
@@ -193,43 +182,16 @@ export function puedeGestionarUsuarioDeRol(
 
 export function puedeGestionarRol(
   solicitante: { rolId: string; permisos: readonly string[] },
-  rolObjetivo: { id: string; permisos: readonly string[] },
+  _rolObjetivo?: { id: string; permisos: readonly string[] },
 ): boolean {
-  if (tieneAccesoSistemaCompleto(solicitante.permisos)) {
-    return true;
-  }
-  if (!solicitante.permisos.includes(PERMISOS.GESTIONAR_ROLES)) {
-    return false;
-  }
-  if (rolObjetivo.id === solicitante.rolId) {
-    return false;
-  }
-  if (esRolPrivilegiadoSistema(rolObjetivo.permisos)) {
-    return false;
-  }
-  if (rolObjetivo.permisos.includes(PERMISOS.GESTIONAR_ROLES)) {
-    return false;
-  }
-  return true;
+  return tieneAccesoSistemaCompleto(solicitante.permisos);
 }
 
 export function puedeAsignarPermisoEnRol(
   solicitantePermisos: readonly string[],
-  permiso: string,
+  _permiso?: string,
 ): boolean {
-  if (tieneAccesoSistemaCompleto(solicitantePermisos)) {
-    return true;
-  }
-  if (!solicitantePermisos.includes(PERMISOS.GESTIONAR_ROLES)) {
-    return false;
-  }
-  if ((PERMISOS_NO_DELEGABLES_EN_ROLES as readonly string[]).includes(permiso)) {
-    return false;
-  }
-  if (permiso === PERMISOS.ACCESO_ESTACION_PLANTA) {
-    return true;
-  }
-  return solicitantePermisos.includes(permiso);
+  return tieneAccesoSistemaCompleto(solicitantePermisos);
 }
 
 export function rolRequiereLogin(permisos: readonly string[]): boolean {

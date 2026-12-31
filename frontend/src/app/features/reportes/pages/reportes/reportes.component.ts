@@ -12,10 +12,12 @@ import { ChartConfiguration, ChartType } from 'chart.js';
 import { Subscription } from 'rxjs';
 import { ClienteDto, ProductoDto, ReporteResumenDto } from '../../../../core/models/api.models';
 import { ApiService } from '../../../../core/services/api.service';
+import { AlertaBannerComponent } from '../../../../shared/components/alerta-banner/alerta-banner.component';
 import { ChartCanvasComponent } from '../../../../shared/components/chart-canvas/chart-canvas.component';
 import { KpiCardComponent } from '../../../../shared/components/kpi-card/kpi-card.component';
 import { NavbarComponent } from '../../../../shared/components/navbar/navbar.component';
 import {
+  extraerMensajeError,
   formatFechaCorta,
   formatFechaHoraArg,
   formatNumero,
@@ -25,7 +27,13 @@ import { leerColorCss, paletaGraficosDesdeCss } from '../../../../shared/utils/t
 @Component({
   selector: 'app-reportes',
   standalone: true,
-  imports: [ReactiveFormsModule, NavbarComponent, KpiCardComponent, ChartCanvasComponent],
+  imports: [
+    ReactiveFormsModule,
+    NavbarComponent,
+    AlertaBannerComponent,
+    KpiCardComponent,
+    ChartCanvasComponent,
+  ],
   templateUrl: './reportes.component.html',
   styleUrl: './reportes.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -49,8 +57,10 @@ export class ReportesComponent implements OnInit, OnDestroy {
   readonly clientes = signal<ClienteDto[]>([]);
   readonly productos = signal<ProductoDto[]>([]);
   readonly cargando = signal(true);
+  readonly error = signal<string | null>(null);
 
   private filtrosSub?: Subscription;
+  private consultaSeq = 0;
 
   readonly chartDiario = computed<ChartConfiguration<ChartType>>(() => {
     const r = this.reporte();
@@ -171,16 +181,22 @@ export class ReportesComponent implements OnInit, OnDestroy {
 
   async ngOnInit(): Promise<void> {
     this.aplicarRango(30, false);
-    const [clientes, productos] = await Promise.all([
-      this.api.listarClientes(),
-      this.api.listarProductos(),
-    ]);
-    this.clientes.set(clientes);
-    this.productos.set(productos);
-    await this.cargarReporte();
     this.filtrosSub = this.filtrosForm.valueChanges.subscribe(() => {
       void this.cargarReporte();
     });
+
+    try {
+      const [clientes, productos] = await Promise.all([
+        this.api.listarClientes(),
+        this.api.listarProductos(),
+      ]);
+      this.clientes.set(clientes);
+      this.productos.set(productos);
+    } catch (err: unknown) {
+      this.error.set(extraerMensajeError(err, 'No se pudieron cargar los filtros del reporte.'));
+    }
+
+    await this.cargarReporte();
   }
 
   ngOnDestroy(): void {
@@ -204,18 +220,35 @@ export class ReportesComponent implements OnInit, OnDestroy {
   }
 
   async cargarReporte(): Promise<void> {
+    const seq = ++this.consultaSeq;
+    const f = this.filtrosForm.getRawValue();
+
+    if (f.desde && f.hasta && f.desde > f.hasta) {
+      this.error.set('La fecha "Desde" no puede ser posterior a "Hasta".');
+      this.cargando.set(false);
+      return;
+    }
+
+    this.error.set(null);
     this.cargando.set(true);
     try {
-      const f = this.filtrosForm.getRawValue();
       const res = await this.api.obtenerReporte({
         desde: f.desde || undefined,
         hasta: f.hasta || undefined,
         clienteId: f.clienteId || undefined,
         productoId: f.productoId || undefined,
       });
-      this.reporte.set(res);
+      if (seq === this.consultaSeq) {
+        this.reporte.set(res);
+      }
+    } catch (err: unknown) {
+      if (seq === this.consultaSeq) {
+        this.error.set(extraerMensajeError(err, 'No se pudo cargar el reporte de producción.'));
+      }
     } finally {
-      this.cargando.set(false);
+      if (seq === this.consultaSeq) {
+        this.cargando.set(false);
+      }
     }
   }
 

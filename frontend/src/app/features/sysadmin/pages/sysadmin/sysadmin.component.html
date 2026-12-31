@@ -10,7 +10,7 @@
         {{
           auth.esSysadmin()
             ? 'Gestión de usuarios, PINs de planta, roles con permisos configurables, estados de pedidos, terminales y seguridad.'
-            : 'Gestión de usuarios, PINs de planta, roles operativos y auditoría de accesos.'
+            : 'Gestión de usuarios, PINs de planta y auditoría de accesos.'
         }}
       </p>
     </div>
@@ -41,7 +41,7 @@
       />
     }
 
-    @if (tab() === 'roles' && auth.tienePermiso(permisos.GESTIONAR_ROLES)) {
+    @if (tab() === 'roles' && auth.tienePermiso(permisos.ADMINISTRAR_SISTEMA)) {
       <app-roles-tab
         [roles]="roles()"
         [permisosDisponibles]="permisosDisponibles()"

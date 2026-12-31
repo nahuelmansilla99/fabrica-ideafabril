@@ -25,7 +25,7 @@ interface DefinicionTab {
 
 const DEFINICIONES_TABS: readonly DefinicionTab[] = [
   { id: 'usuarios', etiqueta: 'Usuarios y PINs', permiso: PERMISOS.GESTIONAR_USUARIOS },
-  { id: 'roles', etiqueta: 'Roles y Permisos', permiso: PERMISOS.GESTIONAR_ROLES },
+  { id: 'roles', etiqueta: 'Roles y Permisos', permiso: PERMISOS.ADMINISTRAR_SISTEMA },
   { id: 'estados', etiqueta: 'Estados de pedidos', permiso: PERMISOS.GESTIONAR_ESTADOS },
   { id: 'estacion', etiqueta: 'PC de Planta y TV', permiso: PERMISOS.ADMINISTRAR_TERMINALES },
   { id: 'auditoria', etiqueta: 'Seguridad y Auditoría', permiso: PERMISOS.VER_AUDITORIA },
@@ -81,7 +81,7 @@ export class SysadminComponent implements OnInit {
 
   async cargarTodo(): Promise<void> {
     const puedeUsuarios = this.auth.tienePermiso(PERMISOS.GESTIONAR_USUARIOS);
-    const puedeRoles = this.auth.tienePermiso(PERMISOS.GESTIONAR_ROLES);
+    const puedeRoles = this.auth.tienePermiso(PERMISOS.ADMINISTRAR_SISTEMA);
     const puedeEstados = this.auth.tienePermiso(PERMISOS.GESTIONAR_ESTADOS);
 
     const [usuarios, roles, estados, permisos] = await Promise.all([

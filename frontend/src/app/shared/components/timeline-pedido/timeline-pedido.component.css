@@ -1,3 +1,27 @@
 :host {
   display: block;
 }
+
+@media (max-height: 860px) {
+  .timeline-grande {
+    padding-top: 0.6rem;
+    padding-bottom: 0.6rem;
+  }
+
+  .timeline-grande .timeline-pista {
+    margin-top: 0.45rem;
+    margin-bottom: 0.45rem;
+  }
+}
+
+@media (max-height: 740px) {
+  .timeline-grande {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+
+  .timeline-grande .timeline-pista {
+    margin-top: 0.35rem;
+    margin-bottom: 0.35rem;
+  }
+}

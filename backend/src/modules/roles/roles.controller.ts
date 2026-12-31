@@ -25,13 +25,13 @@ export class RolesController {
   constructor(private readonly rolesService: RolesService) {}
 
   @Get('permisos-disponibles')
-  @Permisos(PERMISOS.GESTIONAR_ROLES)
+  @Permisos(PERMISOS.ADMINISTRAR_SISTEMA)
   obtenerCatalogoPermisos(@UsuarioActual() solicitante: UsuarioSesion) {
     return this.rolesService.obtenerCatalogoPermisos(solicitante);
   }
 
   @Get()
-  @Permisos(PERMISOS.GESTIONAR_ROLES, PERMISOS.GESTIONAR_USUARIOS, PERMISOS.VER_TABLERO)
+  @Permisos(PERMISOS.ADMINISTRAR_SISTEMA, PERMISOS.GESTIONAR_USUARIOS, PERMISOS.VER_TABLERO)
   listar(
     @UsuarioActual() solicitante: UsuarioSesion,
     @Query('incluirInactivos') incluirInactivos?: string,
@@ -40,7 +40,7 @@ export class RolesController {
   }
 
   @Post()
-  @Permisos(PERMISOS.GESTIONAR_ROLES)
+  @Permisos(PERMISOS.ADMINISTRAR_SISTEMA)
   crear(
     @Body() dto: CrearRolDto,
     @UsuarioActual() solicitante: UsuarioSesion,
@@ -49,7 +49,7 @@ export class RolesController {
   }
 
   @Patch(':id')
-  @Permisos(PERMISOS.GESTIONAR_ROLES)
+  @Permisos(PERMISOS.ADMINISTRAR_SISTEMA)
   actualizar(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ActualizarRolDto,
@@ -59,7 +59,7 @@ export class RolesController {
   }
 
   @Delete(':id')
-  @Permisos(PERMISOS.GESTIONAR_ROLES)
+  @Permisos(PERMISOS.ADMINISTRAR_SISTEMA)
   desactivar(
     @Param('id', ParseUUIDPipe) id: string,
     @UsuarioActual() solicitante: UsuarioSesion,
